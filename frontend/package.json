@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:parity": "vitest run tests/parity",
-    "migrate:photos": "node scripts/migrate-photos.mjs"
+    "migrate:photos": "node scripts/migrate-photos.mjs",
+    "api-key:new": "node scripts/create-api-key.mjs"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.132",

@@ -93,6 +93,13 @@ export default defineNuxtConfig({
     // เบราว์เซอร์เรียกผ่าน /api/gis/* ที่ proxy ให้ จึงไม่มี key ใดหลุดไปฝั่ง client
     gisCenterUrl: 'https://giscenter-api.dlt.go.th',
     gisCenterToken: '',
+    // ─── API สำหรับระบบภายนอก (/api/v1/*) ───
+    // รายการ ชื่อระบบ:sha256(key) คั่นด้วยจุลภาค — ว่าง = ปิด API · สร้างด้วย npm run api-key:new -- <ชื่อระบบ>
+    externalApiKeys: '',
+    // จำนวนครั้งต่อนาทีต่อระบบ
+    externalApiRateLimit: '300',
+    // URL เต็มของระบบนี้ เช่น https://inspection.dlt.go.th — ใช้สร้างลิงก์รูปใน API (ว่าง = อ่านจากคำขอ)
+    siteUrl: '',
     public: {
       appName: 'ระบบแผนที่สถานตรวจสภาพรถ (ตรอ.)',
     },

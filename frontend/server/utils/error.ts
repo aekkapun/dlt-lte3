@@ -109,6 +109,24 @@ export function defineApiHandler<T>(handler: (event: H3Event) => Promise<T>) {
         throw err
       }
 
+      // 502/503/504 ที่ handler ตั้งใจโยนด้วย createError (เช่น "ยังไม่ได้ตั้งค่า" หรือระบบปลายทางล่ม)
+      // ส่งต่อให้ผู้เรียกรู้สาเหตุ — ต้องเป็น H3Error เท่านั้น เพราะ FetchError ของ $fetch
+      // ก็มี statusCode และข้อความของมันมี URL ปลายทาง (อาจมี token) ห้ามหลุดออกไป
+      if (isError(err) && statusCode && statusCode >= 502 && statusCode <= 504) {
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            ts: new Date().toISOString(),
+            ip: getClientIp(event),
+            method: event.method,
+            path: event.path,
+            statusCode,
+            message: err.message,
+          }),
+        )
+        throw err
+      }
+
       console.error(
         JSON.stringify({
           level: 'error',
