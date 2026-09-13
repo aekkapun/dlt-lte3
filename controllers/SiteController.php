@@ -2,11 +2,13 @@
 
 namespace app\controllers;
 
+use app\models\VehicleInspection;
 use Yii;
 use yii\filters\AccessControl;
 use yii\web\Controller;
 use yii\web\Response;
 use yii\filters\VerbFilter;
+use app\models\AuthService;
 use app\models\LoginForm;
 use app\models\ContactForm;
 use app\models\User;
@@ -15,7 +17,7 @@ use app\models\Config;
 use yii\helpers\Json;
 use yii\helpers\VarDumper;
 use yii\httpclient\Client;
-
+use yii\data\ActiveDataProvider;
 class SiteController extends Controller
 {
     /**
@@ -68,7 +70,7 @@ class SiteController extends Controller
     public function actionIndex()
     {
         if (@Yii::$app->user->identity->role==99){
-            return $this->render('index-admin');
+            return $this->redirect(['site/admin']);
         } else if (@Yii::$app->user->identity->role==10){
             return $this->render('index');
         } else {
@@ -77,8 +79,26 @@ class SiteController extends Controller
     }
     public function actionAdmin()
     {
+        $sql= "SELECT COUNT(vehicle_inspection.type_check) as cunt , vehicle_inspection.type_check FROM vehicle_inspection GROUP BY vehicle_inspection.type_check
+		        ";
+        try {
+            $rawData = \Yii::$app->db->createCommand($sql)->queryAll();
+        } catch (\yii\db\Exception $e) {
+            throw new \yii\web\ConflictHttpException('เกิดข้อผิดพลาด');
+        }
+        if (!empty($rawData[0])) {
+            $cols = array_keys($rawData[0]);
+        }
+        $dataProvider = new \yii\data\ArrayDataProvider([
+            'allModels' => $rawData,
+            'sort' => !empty($cols) ? ['attributes' => $cols] : FALSE,
+            'pagination' => FALSE,
+        ]);
+
         if (@Yii::$app->user->identity->role==99){
-            return $this->render('index-admin');
+            return $this->render('index-admin',[
+                'dataProvider'=>$dataProvider
+            ]);
         } else if (@Yii::$app->user->identity->role==10){
             return $this->render('index');
         } else {
@@ -117,86 +137,44 @@ class SiteController extends Controller
      * @return Response
      */
 
-      public function actionLogin()
+    /**
+     * ตรรกะการยืนยันตัวตนถูกย้ายไปที่ app\models\AuthService แบบคงพฤติกรรมเดิม
+     * เพื่อให้หน้าเว็บนี้และ REST API (modules/api) ใช้โค้ดชุดเดียวกัน
+     * ตามข้อกำหนด Phase 1 ของแผน migration ไป Nuxt 4
+     */
+    public function actionLogin()
     {
         $this->layout = 'main-login';
         $model = new LoginForm();
+
         if ($model->load(Yii::$app->request->post())) {
-            $url  = Config::findOne(['code' => 'A002'])->value;
-            $onService  = Config::findOne(['code' => 'A001'])->value;
+            if ($model->username === null || trim($model->username) === '' || $model->password === null || $model->password === '') {
+                $model->addError('username', 'กรุณากรอกชื่อผู้ใช้งานและรหัสผ่าน');
+            } else {
+                try {
+                    $user = AuthService::authenticate($model->username, $model->password);
 
-            if($onService=='N'){
-                if ($model->login()){
-                    return $this->goBack();
+                    if ($user !== null) {
+                        Yii::$app->user->login($user, $model->rememberMe ? 3600 * 24 * 30 : 0);
+
+                        return $this->goBack();
+                    }
+
+                    $model->addError('password', 'Incorrect username or password.');
+                } catch (\Exception $e) {
+                    Yii::error('Login failed: ' . $e->getMessage(), __METHOD__);
+                    $model->addError('username', 'ไม่สามารถติดต่อระบบยืนยันตัวตนได้ กรุณาลองใหม่อีกครั้ง');
                 }
-            }else{
-            $client = new Client();
-            $response = $client->createRequest()
-                ->setMethod('post')
-                ->setHeaders(['content-type' => 'application/json'])
-                ->setUrl($url)
-                ->setData([
-                    'username' => $model->username,
-                    'password' => $model->password,
-                ])
-                ->send();
-
-            $rawdata = Json::decode($response->content);
-            $data = $rawdata['data'];
-            $datax = Json::decode($response->content);
-            //VarDumper::dump($datax);
-          //  exit();
-            if($datax['status']==1){
-                $user =  User::find()->where(['username'=>$data['id']])->one();
-                if ($user){
-                    $user->password_hash = Yii::$app->security->generatePasswordHash($model->password);
-                    $user->id_no = $data['id'];
-                    $user->username = $data['username'];
-                    $user->password_reset_token = $data['accessToken'];
-                    $user->auth_key = Yii::$app->security->generateRandomString();
-                    $user->title = $data['title'];
-                    $user->name = $data['name'];
-                    $user->surname = $data['surname'];
-                    $user->positionDesc = $data['positionDesc'];
-                    $user->offLocDesc = $data['offLocDesc'];
-                    $user->orgFullNameDes = $data['orgFullNameDes'];
-                    $user->offLocCode = $data['offLocCode'];
-                    $user->status=10;
-                    $user->save();
-                }else{
-                    $user = new User();
-                    $user->username = $model->username;
-                    $user->password_hash = Yii::$app->security->generatePasswordHash($model->password);
-                    $user->auth_key = Yii::$app->security->generateRandomString();
-                    $user->id_no = $data['id'];
-                    $user->password_reset_token = $data['accessToken'];
-                    $user->title = $data['title'];
-                    $user->name = $data['name'];
-                    $user->surname = $data['surname'];
-                    $user->positionDesc = $data['positionDesc'];
-                    $user->offLocDesc = $data['offLocDesc'];
-                    $user->orgFullNameDes = $data['orgFullNameDes'];
-                    $user->offLocCode = $data['offLocCode'];
-                    $user->status=10;
-                    $user->save();
-                }
-
-                if ($model->login()){
-                    return $this->goBack();
-                }
-            }else{
-
-                return $this->render('login', [
-                    'model' => $model,
-                ]);
             }
         }
 
-        } else {
-            return $this->render('login', [
-                'model' => $model,
-            ]);
-        }
+        // ระบบเดิมกรณีรหัสผ่านผิดตอนปิด SSO จะตกไปท้ายเมธอดแล้วคืนหน้าว่าง
+        // ที่นี่คืนหน้า login พร้อมข้อความผิดพลาดเสมอ ซึ่งตรงกับพฤติกรรมสาขา SSO ของเดิม
+        $model->password = '';
+
+        return $this->render('login', [
+            'model' => $model,
+        ]);
     }
 
     public function actionLogout()

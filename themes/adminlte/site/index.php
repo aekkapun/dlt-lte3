@@ -2,7 +2,7 @@
 
 /* @var $this yii\web\View */
 use yii\helpers\Html;
-$this->title = 'ระบบแจ้งปัญหาการใช้งานระบบงานต่างๆ';
+$this->title = 'ระบบแผนที่สถานตรวจสภาพรถ (ตรอ.) Inspection Locator';
 ?>
 <div class="site-index">
 <div id="carouselExampleCaptions" class="carousel slide" data-ride="carousel">

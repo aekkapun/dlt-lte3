@@ -5,9 +5,9 @@ use yii\helpers\Url;
 <div class="card">
     <div class="card-body login-card-body">
         <div class="login-logo">
-            <a href="<?=Url::home()?>" class="logo text-center"><img alt="" src="<?=Yii::getAlias('@web')?>/statics/img/logo_larg.png" size="100px"> </a>
+            <a href="<?=Url::home()?>" class="logo text-center"><img alt="" src="<?=Yii::getAlias('@web')?>/statics/img/logo-mqtb.png" size="100px"> </a>
         </div>
-        <p class="login-box-msg">ระบบแจ้งปัญหาการใช้งานระบบงานต่างๆ</p>
+        <h5 class="login-box-msg text-bold">ระบบบริหารจัดการแผนที่ สถานตรวจสภาพรถเอกชน ตรอ.</h5>
 
         <?php $form = \yii\bootstrap4\ActiveForm::begin(['id' => 'login-form']) ?>
 

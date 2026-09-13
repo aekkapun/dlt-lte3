@@ -11,8 +11,13 @@ use yii\filters\VerbFilter;
 /**
  * ConfigController implements the CRUD actions for Config model.
  */
-class ConfigController extends Controller
+class ConfigController extends BaseAuthController
 {
+    // แก้ config.A002 = URL ของ auth API ได้ จำกัดเฉพาะผู้ดูแลระบบ (Phase 0 SEC-1)
+    protected static $minRole = 99;
+    protected static $writeMinRole = 99;
+    protected static $publicActions = [];
+
     /**
      * @inheritDoc
      */

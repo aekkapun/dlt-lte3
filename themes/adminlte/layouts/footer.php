@@ -4,5 +4,6 @@
         กรมการขนส่งทางบก
     </div>
     <!-- Default to the left -->
-    <strong> ระบบถามตอบปัญหาระบบงานต่างๆ.
+    <strong> ระบบแผนที่สถานตรวจสภาพรถ (ตรอ.)
+Inspection Locator.
 </footer>

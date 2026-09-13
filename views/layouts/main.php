@@ -29,7 +29,8 @@ $directoryAsset = Yii::$app->assetManager->getPublishedUrl('@vendor/jcabanillas/
         <meta charset="<?= Yii::$app->charset ?>">
         <link rel="shortcut icon" href="<?php echo Yii::$app->request->baseUrl; ?>/favicon.png" type="image/x-icon" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+        <script type="text/javascript" src="https://maps.google.com/maps/api/js?sensor=false&libraries=places"></script>
+        <script type="text/javascript" src="https://rawgit.com/Logicify/jquery-locationpicker-plugin/master/dist/locationpicker.jquery.js"></script>
         <?= Html::csrfMetaTags() ?>
         <title><?= Html::encode($this->title) ?></title>
         <?php $this->head() ?>

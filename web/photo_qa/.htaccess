@@ -1,0 +1,36 @@
+# ปิดการรันสคริปต์ในโฟลเดอร์อัปโหลด (Phase 0 SEC-2)
+#
+# โฟลเดอร์นี้อยู่ใน document root และรับไฟล์จากผู้ใช้
+# ถ้าไม่ปิด การอัปโหลดไฟล์ .php สำเร็จหนึ่งครั้ง = รันโค้ดบนเซิร์ฟเวอร์ได้ทันที
+#
+# ⚠️ ไฟล์นี้ทำงานเฉพาะ Apache ที่เปิด AllowOverride
+#    ถ้าใช้ Nginx ให้เพิ่มใน server block แทน:
+#      location ^~ /photo/ { location ~ \.php$ { return 403; } }
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php5.c>
+    php_flag engine off
+</IfModule>
+
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar .cgi .pl .py
+RemoveType .php .phtml .php3 .php4 .php5 .php7 .php8 .phar .cgi .pl .py
+
+<FilesMatch "\.(?i:php|phtml|phps|phar|ph[0-9]|cgi|pl|py|sh|jsp|asp|aspx|htaccess)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# บังคับให้เบราว์เซอร์ดาวน์โหลดแทนการตีความไฟล์ที่ไม่รู้จัก
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

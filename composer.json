@@ -32,7 +32,9 @@
         "kartik-v/yii2-widget-activeform": "dev-master",
         "kartik-v/yii2-detail-view": "dev-master",
         "yurkinx/yii2-image": "^1.3",
-        "miloschuman/yii2-highcharts-widget": "^9.0"
+        "miloschuman/yii2-highcharts-widget": "^9.0",
+        "2amigos/yii2-google-maps-library": "*",
+        "kalyabin/yii2-select-google-map-location": "*"
     },
     "require-dev": {
         "yiisoft/yii2-debug": "~2.1.0",
@@ -61,6 +63,9 @@
         "process-timeout": 1800,
         "fxp-asset": {
             "enabled": false
+        },
+        "allow-plugins": {
+            "yiisoft/yii2-composer": true
         }
     },
     "scripts": {

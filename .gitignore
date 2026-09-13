@@ -1,3 +1,7 @@
+# ความลับของระบบ — ห้าม commit (Phase 0 SEC-3)
+/.env
+/frontend/.env
+
 # phpstorm project files
 .idea
 
@@ -31,3 +35,16 @@ tests/_support/_generated
 
 #vagrant folder
 /.vagrant
+
+# ไฟล์สำรองฐานข้อมูล — ห้าม commit (มีข้อมูลส่วนบุคคลตาม PDPA)
+/backups/
+
+# สำเนา vendor ของ composer (ไลบรารีภายนอก ~27,000 ไฟล์)
+/vendor-x/
+
+# ไฟล์ที่ผู้ใช้อัปโหลด — ไม่ใช่ซอร์สโค้ด และอาจมีข้อมูลส่วนบุคคล
+/web/photo/
+/frontend/storage/
+
+# dump ฐานข้อมูลจริง (มีเลขประจำตัวประชาชนและ hash รหัสผ่าน) — ห้าม commit ตาม PDPA
+/*.sql

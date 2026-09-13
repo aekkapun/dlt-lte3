@@ -16,7 +16,7 @@ $this->registerCssFile('@web/css/site.css', ['depends'=>'app\assets\AppAsset']);
 <head>
     <meta charset="<?= Yii::$app->charset ?>">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <title>ระบบแจ้งปัญหาการใช้งานระบบงานต่างๆ</title>
+    <title>ระบบบริหารจัดการแผนที่ สถานตรวจสภาพรถเอกชน ตรอ.</title>
     <!-- Tell the browser to be responsive to screen width -->
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="shortcut icon" href="<?php echo Yii::$app->request->baseUrl; ?>/favicon.png" type="image/x-icon" />

@@ -1,10 +1,12 @@
 <?php
 
+require_once __DIR__ . '/env.php';
+
 $params = require __DIR__ . '/params.php';
 $db = require __DIR__ . '/db.php';
 
 $config = [
-    'id' => 'basic',
+    'id' => 'DLT_INSPECTION_LOCATOR',
     'basePath' => dirname(__DIR__),
     'bootstrap' => ['log'],
     'aliases' => [
@@ -13,8 +15,20 @@ $config = [
     ],
     'components' => [
         'request' => [
-            // !!! insert a secret key in the following (if it is empty) - this is required by cookie validation
-            'cookieValidationKey' => 'wdsd7HzCMY9jDjSKdWCuFEVkP_fFdHhT',
+            // คีย์ต้องมาจาก environment เท่านั้น — ค่าที่เคย hardcode ไว้รั่วในประวัติ Git แล้ว
+            // ใครที่มีคีย์นี้สามารถปลอม identity cookie เป็นผู้ใช้คนใดก็ได้ (Phase 0 SEC-3)
+            'cookieValidationKey' => dlt_env('COOKIE_VALIDATION_KEY'),
+        ],
+        'assetManager' => [
+            'bundles' => [
+                'dosamigos\google\maps\MapAsset' => [
+                    'options' => [
+                        'key' => dlt_env('GOOGLE_MAPS_API_KEY', ''),
+                        'language' => 'th',
+                        'version' => '3.1.18'
+                    ]
+                ]
+            ]
         ],
         'cache' => [
             'class' => 'yii\caching\FileCache',
@@ -44,7 +58,7 @@ $config = [
             'identityClass' => 'app\models\User',
             'enableAutoLogin' => true,
             'identityCookie' => [
-                'name' => '_terytytytrygfhgfhyrsrt', // unique for backend
+                'name' => 'DLT_INSPECTION_LOCATOR', // unique for backend
             ],
         ],
         'image' => [
@@ -87,17 +101,22 @@ $config = [
         */
     ],
         'modules' => [
+        // REST API สำหรับ Nuxt 4 (Phase 1 ของแผน migration)
+        // ต้องกำหนด env DLT_API_JWT_SECRET ก่อนใช้งาน มิฉะนั้น endpoint จะโยน InvalidConfigException
+        'api' => [
+            'class' => 'app\modules\api\Module',
+        ],
         'pdfjs' => [
             'class' => '\yii2assets\pdfjs\Module',
         ],
         'gridview' => [
             'class' => '\kartik\grid\Module'
         ],
-        'admin' => [
-            'class' => 'mdm\admin\Module',
-            //'layout' => 'left-menu',
-            'mainLayout' => '@app/themes/adminlte/layouts/main.php',
-        ],
+        // ถอดโมดูล mdm/admin ออก (M-11)
+        // โมดูลนี้ต้องใช้ตาราง auth_item, auth_item_child, auth_assignment, auth_rule
+        // ซึ่งตรวจแล้วว่า **ไม่มีอยู่ในฐานข้อมูล** ทุกหน้าใต้ /admin จึงเปิดแล้ว error
+        // การกำหนดสิทธิ์ย้ายไปที่ shared/rbac.ts + หน้า /master/users ของระบบ Nuxt แล้ว
+        // 'admin' => ['class' => 'mdm\admin\Module', 'mainLayout' => '@app/themes/adminlte/layouts/main.php'],
         'redactor' => [
             'class' => 'yii\redactor\RedactorModule',
             'uploadDir' => '@webroot/news_upload',
@@ -114,14 +133,14 @@ if (YII_ENV_DEV) {
     $config['modules']['debug'] = [
         'class' => 'yii\debug\Module',
         // uncomment the following to add your IP if you are not connecting from localhost.
-        //'allowedIPs' => ['127.0.0.1', '::1'],
+       'allowedIPs' => ['127.0.0.1', '::1','172.20.46.91'],
     ];
 
     $config['bootstrap'][] = 'gii';
     $config['modules']['gii'] = [
         'class' => 'yii\gii\Module',
         // uncomment the following to add your IP if you are not connecting from localhost.
-        //'allowedIPs' => ['127.0.0.1', '::1'],
+        'allowedIPs' => ['127.0.0.1', '::1','172.20.46.91'],
     ];
 }
 

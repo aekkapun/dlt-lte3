@@ -14,14 +14,19 @@ use yii\helpers\Html;
 /**
  * UserManagerController implements the CRUD actions for UserDlt model.
  */
-class UserManagerController extends Controller
+class UserManagerController extends BaseAuthController
 {
+    // จัดการบัญชีผู้ใช้ (Phase 0 SEC-1)
+    protected static $minRole = 99;
+    protected static $writeMinRole = 99;
+    protected static $publicActions = [];
+
     /**
      * @inheritdoc
      */
     public function behaviors()
     {
-        return [
+        return array_merge(parent::behaviors(), [
             'verbs' => [
                 'class' => VerbFilter::className(),
                 'actions' => [
@@ -29,7 +34,7 @@ class UserManagerController extends Controller
                     'bulkdelete' => ['post'],
                 ],
             ],
-        ];
+        ]);
     }
 
     /**

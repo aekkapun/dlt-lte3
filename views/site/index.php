@@ -14,7 +14,7 @@ use johnitvn\ajaxcrud\BulkButtonWidget;
 /* @var $dataProvider yii\data\ActiveDataProvider */
 
 use aryelds\sweetalert\SweetAlert;
-$this->title = 'ระบบถามตอบปัญหาต่างๆ';
+$this->title = 'ระบบแผนที่สถานตรวจสภาพรถ (ตรอ.) Inspection Locator';
 
 ?>
 <style>

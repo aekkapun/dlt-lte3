@@ -1,6 +1,15 @@
 
 <?php
-use frontend\models\PlateForm;
+/**
+ * เมนูหลัก
+ *
+ * ปรับตาม M-12 — ตัดเมนูของโมดูล Helpdesk (แจ้งปัญหา / คู่มือ / รายงาน / ระบบต่างๆ / Line Token)
+ * ออกทั้งหมด เพราะตารางของโมดูลนั้นไม่มีอยู่ในฐานข้อมูล ทุกเมนูจึงเปิดแล้ว error
+ *
+ * และตัดเมนู RBAC ที่ชี้ไปโมดูล mdm/admin (`/admin/assignment`, `/admin/role`, ...)
+ * เพราะตาราง `auth_item`, `auth_item_child`, `auth_assignment`, `auth_rule` ไม่เคยถูกสร้าง
+ * การกำหนดสิทธิ์ย้ายไปที่หน้า "ผู้ใช้และสิทธิ์" ของระบบ Nuxt แล้ว (M-11)
+ */
 ?>
 <aside class="main-sidebar elevation-4 sidebar-light-indigo">
     <!-- Brand Logo -->
@@ -14,7 +23,7 @@ use frontend\models\PlateForm;
         <!-- Sidebar user panel (optional) -->
         <div class="user-panel mt-3 pb-3 mb-3 d-flex">
             <div class="info">
-                <a href="#" class="d-block text-center">ระบบถามตอบปัญหาระบบงานต่างๆ</a>
+                <a href="#" class="d-block text-center">ระบบแผนที่สถานตรวจสภาพรถ (ตรอ.) <br/>Inspection Locator</a>
             </div>
         </div>
 
@@ -26,42 +35,27 @@ use frontend\models\PlateForm;
                 'items' => [
                     ['label' => 'หน้าแรก', 'url' => ['site/admin'],'icon' => 'tachometer-alt','visible' => @Yii::$app->user->identity->role==99],
                     ['label' => 'หน้าแรก', 'url' => ['site/index'],'icon' => 'tachometer-alt','visible' => @Yii::$app->user->identity->role==10],
-                    ['label' => 'รายการแจ้งปัญหา', 'url' => ['/job/index-admin'],'icon' => 'fa fa-list-alt','visible' => @Yii::$app->user->identity->role==99],
-                    ['label' => 'รายการแจ้งปัญหา', 'url' => ['/job/index'],'icon' => 'fa fa-list-alt','visible' =>@Yii::$app->user->identity->role==10],
-                    ['label' => 'คู่มือการใช้งาน ต่างๆ', 'url' => ['/manual/index'],'icon' => 'fa fa-book'],
+                    ['label' => 'สถานตรวจสภาพรถ', 'url' => ['inspection/index'],'icon' => 'fa fa-list-alt','visible' => @Yii::$app->user->identity->role==99],
+					['label' => ' สำรวจ สถานตรวจสภาพรถ ', 'url' => ['location/index'],'icon' => 'fa fa-list-alt','visible' => @Yii::$app->user->identity->role==99],
+                    ['label' => 'MAP สถานตรวจสภาพรถ', 'url' => ['inspection/all-map'],'icon' => 'fa fa-landmark','visible' => @Yii::$app->user->identity->role==99],
                     [
-                        'label' => 'รายงาน',
-                        'iconClass' => 'nav-icon far fa fa-sitemap text-warning',
-                        'badge' => '<span class="right badge badge-warning">2</span>',
-                        'items' => [
-                            ['label' => 'รายงานที่1', 'url' => ['report/index'], 'iconStyle' => 'far',],
-                            ['label' => 'รายงานที่ 2', 'url' => ['report/find-plate-detail'], 'iconStyle' => 'far',],
-
-                        ]
-                    ],
-                    [
-                        'label' => 'Setting',
+                        'label' => 'ข้อมูลตั้งต้น',
                         'iconClass' => 'nav-icon fa fa-cogs text-primary',
-                        'badge' => '<span class="right badge badge-warning">2</span>',
                         'items' => [
-                            ['label' => 'ระบบต่างๆ', 'url' => ['/system-list/index'], 'iconStyle' => 'far',],
-                            ['label' => 'Line Token', 'url' => ['/line-token/index'], 'iconStyle' => 'far',],
-
+                            ['label' => 'ประเภทรถที่รับตรวจสภาพ', 'url' => ['/type-check/index'], 'iconStyle' => 'far',],
+                            ['label' => 'วัน-เวลาทำการ', 'url' => ['/open-time/index'], 'iconStyle' => 'far',],
+                            ['label' => 'ตั้งค่าระบบ', 'url' => ['/config/index'], 'iconStyle' => 'far',],
                         ],
                         'visible' => @Yii::$app->user->identity->role==99,
                     ],
                     [
-                        'label' => 'RBAC',
-                        'iconClass' => 'nav-icon fa fa-cogs text-primary',
-                        'badge' => '<span class="right badge badge-warning">5</span>',
-                    'items' => [
-                        ['label' => 'User Management', 'url' => ['/user-manager/index'], 'iconStyle' => 'far',],
-                        ['label' => 'Assignments', 'url' => ['/admin/assignment'], 'iconStyle' => 'far',],
-                        ['label' => 'Role', 'url' => ['/admin/role'], 'iconStyle' => 'far',],
-                        ['label' => 'Permission', 'url' => ['/admin/permission'], 'iconStyle' => 'far',],
-                        ['label' => 'Route', 'url' => ['/admin/route'], 'iconStyle' => 'far',],
-                    ]
-                ],
+                        'label' => 'ผู้ใช้งาน',
+                        'iconClass' => 'nav-icon fa fa-users text-primary',
+                        'items' => [
+                            ['label' => 'รายชื่อผู้ใช้งาน', 'url' => ['/user-manager/index'], 'iconStyle' => 'far',],
+                        ],
+                        'visible' => @Yii::$app->user->identity->role==99,
+                    ],
                 ],
             ]);
             ?>
