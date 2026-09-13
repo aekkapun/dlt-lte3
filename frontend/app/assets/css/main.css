@@ -1,0 +1,117 @@
+@import "tailwindcss" theme(static);
+@import "@nuxt/ui";
+
+/*
+ * DLT Corporate Identity บน Nuxt UI (dashboard template)
+ * Purple dominant / White space / Red for emphasis / Thai-first
+ *
+ * สีหลักของกรม #6D28D9 ตรงกับ violet-700 ของ Tailwind พอดี
+ * จึงใช้ชุดสี violet เป็น primary แล้วเลื่อนเฉดที่ใช้จริงจาก 500 → 700 (ดู :root ด้านล่าง)
+ */
+
+@source "../../../shared";
+
+@theme static {
+  /*
+   * Sarabun (Google Fonts) ขึ้นก่อน เพราะ TH Sarabun New ตัวเล็กกว่าฟอนต์ละตินมาก
+   * ที่ขนาดตัวอักษรหนาแน่นของ dashboard (text-sm) จะอ่านไม่ออก — TH Sarabun New เป็น fallback
+   */
+  --font-sans: 'Sarabun', 'TH Sarabun New', ui-sans-serif, system-ui, sans-serif;
+
+  /* สีแดงของกรม #ED1C24 ที่ 500 — ใช้เป็น secondary สำหรับ CTA / จุดเน้น */
+  --color-dltred-50: #fef2f2;
+  --color-dltred-100: #fee2e3;
+  --color-dltred-200: #fecacc;
+  --color-dltred-300: #fca5a8;
+  --color-dltred-400: #f76d72;
+  --color-dltred-500: #ed1c24;
+  --color-dltred-600: #d31118;
+  --color-dltred-700: #b00d13;
+  --color-dltred-800: #910f14;
+  --color-dltred-900: #781317;
+  --color-dltred-950: #420507;
+
+  /* เหลืองของกรม #FFDE17 — ใช้เป็นจุดเน้นเสริมเท่านั้น (ค่าความต่างกับพื้นขาวต่ำ ห้ามใช้กับตัวอักษร) */
+  --color-dlt-yellow: #ffde17;
+  --color-dlt-gray: #939597;
+}
+
+:root {
+  /* ปุ่ม/ลิงก์/สถานะ active ใช้ม่วง DLT #6D28D9 แทนเฉด 500 ที่อ่อนเกินไป */
+  --ui-primary: var(--ui-color-primary-700);
+  --ui-secondary: var(--ui-color-secondary-500);
+}
+
+.dark {
+  --ui-primary: var(--ui-color-primary-400);
+  --ui-secondary: var(--ui-color-secondary-400);
+}
+
+/* ลวดลาย grid ของ DLT (Digital Innovation) — ใช้ในโลโก้และพื้นหลังหน้า login */
+.dlt-grid {
+  background-image: repeating-conic-gradient(rgb(255 255 255 / 0.22) 0% 25%, transparent 0% 50%);
+  background-size: 8px 8px;
+}
+
+.dlt-grid-soft {
+  background-image: repeating-conic-gradient(
+    color-mix(in oklab, var(--ui-primary) 7%, transparent) 0% 25%,
+    transparent 0% 50%
+  );
+  background-size: 28px 28px;
+}
+
+/* ---- แผนที่ DLT GIS Center (Leaflet) ---- */
+
+/* Leaflet ใช้ z-index สูงถึง 1000 — จำกัดไว้ในกล่องแผนที่ ไม่ให้ทับเมนูหรือ dialog ของแอป */
+.dlt-map {
+  isolation: isolate;
+  z-index: 0;
+}
+
+.dlt-map .leaflet-container {
+  font-family: inherit;
+  background: var(--ui-bg-elevated);
+}
+
+.dlt-map .leaflet-popup-content {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+/*
+ * หมุดรูปหยดน้ำสีม่วง DLT ขนาดไอคอน 30×42 — ปลายแหลมต้องตรงกับ iconAnchor [15, 42]
+ * สี่เหลี่ยมขนาด s หมุน -45° รอบจุดกึ่งกลาง มุมแหลมจะอยู่ต่ำกว่าจุดกึ่งกลาง s/√2
+ * s = 26 → left = 15 − 13 = 2, top = 42 − 13 − 18.38 ≈ 10.6
+ */
+.dlt-map-pin {
+  background: transparent;
+  border: 0;
+}
+
+.dlt-map-pin span {
+  position: absolute;
+  box-sizing: border-box;
+  left: 2px;
+  top: 10.6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50% 50% 50% 0;
+  background: #6d28d9;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+  transform: rotate(-45deg);
+  transform-origin: center;
+}
+
+.dlt-map-pin span::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: #ffde17;
+}
