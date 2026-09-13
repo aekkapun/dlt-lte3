@@ -7,6 +7,7 @@ import {
   nearbyQuerySchema,
   toNearbyInspection,
   toPublicInspection,
+  toPublicPhotos,
 } from '#shared/external-api'
 import { distanceMeters } from '#shared/coords'
 import {
@@ -114,8 +115,26 @@ describe('toPublicInspection', () => {
     expect(toPublicInspection({ ...row, lat: null, lng: '0' }).directions_url).toBeNull()
   })
 
-  it('ปัดระยะทางเป็น 3 ตำแหน่ง', () => {
-    expect(toNearbyInspection({ ...row, distance_km: '1.23456789' }).distance_km).toBe(1.235)
+  it('ปัดระยะทางเป็น 3 ตำแหน่ง และ photos เป็น array ว่างเมื่อไม่มีรูป', () => {
+    const item = toNearbyInspection({ ...row, distance_km: '1.23456789' })
+    expect(item.distance_km).toBe(1.235)
+    expect(item.photos).toEqual([])
+  })
+
+  it('แนบรูปเป็น URL เต็ม โดยไม่มี / ซ้อน', () => {
+    const photos = toPublicPhotos(
+      [{ id: 281, thumbnailUrl: '/api/public/photos/281?size=thumb', url: '/api/public/photos/281' }],
+      'https://inspection.dlt.go.th/',
+    )
+    expect(photos).toEqual([
+      {
+        id: 281,
+        thumbnail_url: 'https://inspection.dlt.go.th/api/public/photos/281?size=thumb',
+        url: 'https://inspection.dlt.go.th/api/public/photos/281',
+      },
+    ])
+    expect(toNearbyInspection(row, photos).photos).toHaveLength(1)
+    expect(toPublicPhotos(undefined, 'https://x')).toEqual([])
   })
 })
 

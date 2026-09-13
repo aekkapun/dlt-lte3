@@ -6,6 +6,7 @@ import {
   type InspectionMapPoint,
   type InspectionMapQuery,
   type InspectionPhotosResponse,
+  type InspectionPublicPhoto,
 } from '#shared/schemas/inspection'
 import type { Paginated } from '#shared/schemas/pagination'
 import { MATCH_RADIUS_METERS, pickPhotoMatch } from '#shared/photo-match'
@@ -335,32 +336,52 @@ export async function getInspectionStats(): Promise<{
   }
 }
 
-/** จำนวนรูปสูงสุดที่แสดงในหน้าต่างรายละเอียดของแผนที่ */
+/** จำนวนรูปสูงสุดต่อสถานที่ที่เปิดเผยสาธารณะ (หน้าต่างรายละเอียดบนแผนที่ และ API ภายนอก) */
 const MAX_PUBLIC_PHOTOS = 12
 
-/**
- * รูปของจุดบนแผนที่ — จับคู่กับข้อมูลที่เจ้าหน้าที่บันทึกด้วยพิกัดและชื่อ (ดู `shared/photo-match.ts`)
- * คืนรายการว่างเมื่อไม่มั่นใจว่าตรงร้าน
- */
-export async function findInspectionPhotos(id: number): Promise<InspectionPhotosResponse> {
-  const empty: InspectionPhotosResponse = { photos: [], locationId: null, match: null }
+/** จุดที่ต้องการหารูป — จาก `vehicle_inspection` */
+export interface PhotoLookupPoint {
+  id: number
+  name: string | null
+  lat: number | string | null
+  lng: number | string | null
+}
 
-  interface PointRow extends RowDataPacket {
-    name: string | null
-    lat: string | number | null
-    lng: string | number | null
+export interface PointPhotos {
+  locationId: number
+  photos: InspectionPublicPhoto[]
+}
+
+interface PhotoTarget {
+  id: number
+  name: string | null
+  lat: number
+  lng: number
+}
+
+/**
+ * รูปของหลายจุดพร้อมกัน — จับคู่กับข้อมูลที่เจ้าหน้าที่บันทึกด้วยพิกัดและชื่อ (ดู `shared/photo-match.ts`)
+ *
+ * ใช้ query เพิ่มแค่ 2 ครั้งไม่ว่าจะมีกี่จุด:
+ *  1. ข้อมูลที่มีรูปในกรอบรอบทุกจุด (OR ของกรอบสี่เหลี่ยม)
+ *  2. รายการรูปของทุกข้อมูลที่จับคู่ได้
+ *
+ * จุดที่ไม่มั่นใจว่าตรงร้านจะไม่อยู่ใน Map ที่คืน · จุดที่จับคู่ได้แต่ไม่มีรูปที่เปิดเผยได้จะมี photos ว่าง
+ */
+export async function findPhotosForPoints(
+  points: readonly PhotoLookupPoint[],
+): Promise<Map<number, PointPhotos>> {
+  const result = new Map<number, PointPhotos>()
+
+  const targets: PhotoTarget[] = []
+  for (const point of points) {
+    const lat = toNumberOrNull(point.lat)
+    const lng = toNumberOrNull(point.lng)
+    if (lat === null || lng === null || lat === 0 || lng === 0) continue
+    targets.push({ id: Number(point.id), name: point.name, lat, lng })
   }
 
-  const points = await query<PointRow>(
-    `SELECT \`name\`, \`lat\`, \`lng\` FROM \`${TABLE}\` WHERE \`id\` = ? LIMIT 1`,
-    [id],
-  )
-
-  const point = points[0]
-  const lat = point ? toNumberOrNull(point.lat) : null
-  const lng = point ? toNumberOrNull(point.lng) : null
-
-  if (!point || lat === null || lng === null || lat === 0 || lng === 0) return empty
+  if (targets.length === 0) return result
 
   interface CandidateRow extends RowDataPacket {
     id: number
@@ -371,55 +392,108 @@ export async function findInspectionPhotos(id: number): Promise<InspectionPhotos
     photo_count: number
   }
 
-  // กรอบสี่เหลี่ยมคร่าว ๆ ก่อน แล้วค่อยคำนวณระยะจริงใน pickPhotoMatch
-  const dLat = MATCH_RADIUS_METERS / 111_000
-  const dLng = MATCH_RADIUS_METERS / (111_000 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)))
+  // กรอบสี่เหลี่ยมคร่าว ๆ รอบแต่ละจุด แล้วค่อยคำนวณระยะจริงใน pickPhotoMatch
+  const boxes: string[] = []
+  const boxParams: number[] = []
+
+  for (const target of targets) {
+    const dLat = MATCH_RADIUS_METERS / 111_000
+    const dLng = MATCH_RADIUS_METERS / (111_000 * Math.max(0.2, Math.cos((target.lat * Math.PI) / 180)))
+    boxes.push('(l.`lat` BETWEEN ? AND ? AND l.`lng` BETWEEN ? AND ?)')
+    boxParams.push(target.lat - dLat, target.lat + dLat, target.lng - dLng, target.lng + dLng)
+  }
 
   const rows = await query<CandidateRow>(
     `SELECT l.\`id\`, l.\`name\`, l.\`lat\`, l.\`lng\`, l.\`ref\`, COUNT(u.\`upload_id\`) AS photo_count
        FROM \`inspection_location\` l
        JOIN \`uploads\` u ON u.\`ref\` = l.\`ref\`
-      WHERE l.\`lat\` BETWEEN ? AND ? AND l.\`lng\` BETWEEN ? AND ?
-      GROUP BY l.\`id\`, l.\`name\`, l.\`lat\`, l.\`lng\`, l.\`ref\`
-      LIMIT 50`,
-    [lat - dLat, lat + dLat, lng - dLng, lng + dLng],
+      WHERE ${boxes.join(' OR ')}
+      GROUP BY l.\`id\`, l.\`name\`, l.\`lat\`, l.\`lng\`, l.\`ref\``,
+    boxParams,
   )
 
-  const match = pickPhotoMatch(
-    { name: point.name, lat, lng },
-    rows.map((row) => ({
-      id: Number(row.id),
-      name: row.name,
-      lat: Number(row.lat),
-      lng: Number(row.lng),
-      photoCount: Number(row.photo_count),
-    })),
-  )
+  if (rows.length === 0) return result
 
-  if (!match) return empty
+  const candidates = rows.map((row) => ({
+    id: Number(row.id),
+    name: row.name,
+    lat: Number(row.lat),
+    lng: Number(row.lng),
+    photoCount: Number(row.photo_count),
+    ref: row.ref,
+  }))
 
-  const ref = rows.find((row) => Number(row.id) === match.candidate.id)!.ref
+  const matched = new Map<number, { locationId: number; ref: string }>()
+
+  for (const target of targets) {
+    const match = pickPhotoMatch(target, candidates)
+    if (!match) continue
+    const candidate = candidates.find((c) => c.id === match.candidate.id)!
+    matched.set(target.id, { locationId: candidate.id, ref: candidate.ref })
+  }
+
+  if (matched.size === 0) return result
 
   interface UploadRow extends RowDataPacket {
     upload_id: number
+    ref: string
     real_filename: string
   }
 
+  const refs = [...new Set([...matched.values()].map((m) => m.ref))]
+
   const uploads = await query<UploadRow>(
-    `SELECT \`upload_id\`, \`real_filename\` FROM \`uploads\`
-      WHERE \`ref\` = ? ORDER BY \`upload_id\` ASC LIMIT ${MAX_PUBLIC_PHOTOS * 2}`,
-    [ref],
+    `SELECT \`upload_id\`, \`ref\`, \`real_filename\` FROM \`uploads\`
+      WHERE \`ref\` IN (${refs.map(() => '?').join(', ')})
+      ORDER BY \`ref\` ASC, \`upload_id\` ASC`,
+    refs,
   )
 
-  const photos = uploads
-    // PDF หรือไฟล์ที่ไม่ใช่รูปไม่แสดงบนแผนที่
-    .filter((u) => isPublicImageFile(u.real_filename))
-    .slice(0, MAX_PUBLIC_PHOTOS)
-    .map((u) => ({
-      id: Number(u.upload_id),
-      thumbnailUrl: `/api/public/photos/${u.upload_id}?size=thumb`,
-      url: `/api/public/photos/${u.upload_id}`,
-    }))
+  const photosByRef = new Map<string, InspectionPublicPhoto[]>()
 
-  return { photos, locationId: match.candidate.id, match: match.reason }
+  for (const upload of uploads) {
+    // PDF หรือไฟล์ที่ไม่ใช่รูปไม่เปิดเผย
+    if (!isPublicImageFile(upload.real_filename)) continue
+
+    const list = photosByRef.get(upload.ref) ?? []
+    if (list.length >= MAX_PUBLIC_PHOTOS) continue
+
+    list.push({
+      id: Number(upload.upload_id),
+      thumbnailUrl: `/api/public/photos/${upload.upload_id}?size=thumb`,
+      url: `/api/public/photos/${upload.upload_id}`,
+    })
+    photosByRef.set(upload.ref, list)
+  }
+
+  for (const [pointId, { locationId, ref }] of matched) {
+    // จับคู่ได้แต่ไม่มีรูปที่เปิดเผยได้ (เช่นมีแต่ PDF/HEIC) ยังคืน locationId ให้เจ้าหน้าที่ลิงก์ไปแก้ไขได้
+    result.set(pointId, { locationId, photos: photosByRef.get(ref) ?? [] })
+  }
+
+  return result
+}
+
+/**
+ * รูปของจุดบนแผนที่หนึ่งจุด — ใช้กับหน้าต่างรายละเอียดบนแผนที่
+ * คืนรายการว่างเมื่อไม่มั่นใจว่าตรงร้าน
+ */
+export async function findInspectionPhotos(id: number): Promise<InspectionPhotosResponse> {
+  interface PointRow extends RowDataPacket {
+    id: number
+    name: string | null
+    lat: string | number | null
+    lng: string | number | null
+  }
+
+  const points = await query<PointRow>(
+    `SELECT \`id\`, \`name\`, \`lat\`, \`lng\` FROM \`${TABLE}\` WHERE \`id\` = ? LIMIT 1`,
+    [id],
+  )
+
+  const found = points[0] ? (await findPhotosForPoints(points)).get(Number(points[0].id)) : undefined
+
+  return found
+    ? { photos: found.photos, locationId: found.locationId, match: 'name' }
+    : { photos: [], locationId: null, match: null }
 }

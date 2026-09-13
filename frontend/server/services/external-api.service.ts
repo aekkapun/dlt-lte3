@@ -6,6 +6,7 @@ import {
   boundingBox,
   toNearbyInspection,
   toPublicInspection,
+  toPublicPhotos,
   type NearbyInspection,
   type NearbyQuery,
   type PublicInspectionDetail,
@@ -26,8 +27,9 @@ interface Row extends RowDataPacket, PublicInspectionRow {}
  * ตรอ. ที่เปิดให้บริการใกล้พิกัดที่ระบุ เรียงจากใกล้ไปไกล
  *
  * ขั้นตอน: กรองด้วยกรอบสี่เหลี่ยม (ใช้ index) → คำนวณระยะด้วย haversine → ตัดที่รัศมีจริง
+ * แล้วหารูปของทุกแห่งพร้อมกัน (query เพิ่ม 2 ครั้ง ไม่ขึ้นกับจำนวนผลลัพธ์)
  */
-export async function findNearbyInspections(input: NearbyQuery): Promise<NearbyInspection[]> {
+export async function findNearbyInspections(input: NearbyQuery, baseUrl: string): Promise<NearbyInspection[]> {
   const box = boundingBox(input.lat, input.lng, input.radius_km)
   // limit ผ่าน Zod แล้วเป็นจำนวนเต็ม 1-50 จึงฝังใน SQL ได้ (mysql2 execute ไม่รับ LIMIT แบบ placeholder)
   const limit = Math.trunc(input.limit)
@@ -63,7 +65,9 @@ export async function findNearbyInspections(input: NearbyQuery): Promise<NearbyI
     ],
   )
 
-  return rows.map(toNearbyInspection)
+  const photos = await findPhotosForPoints(rows)
+
+  return rows.map((row) => toNearbyInspection(row, toPublicPhotos(photos.get(Number(row.id))?.photos, baseUrl)))
 }
 
 /** รายละเอียด ตรอ. หนึ่งแห่ง พร้อมรูป (URL เต็ม) — ไม่กรองสถานะ แต่ส่ง `status` ให้ผู้เรียกตัดสินเอง */
@@ -75,14 +79,10 @@ export async function findPublicInspectionDetail(
   const row = rows[0]
   if (!row) return null
 
-  const { photos } = await findInspectionPhotos(id)
+  const photos = await findPhotosForPoints([row])
 
   return {
     ...toPublicInspection(row),
-    photos: photos.map((photo) => ({
-      id: photo.id,
-      thumbnail_url: `${baseUrl}${photo.thumbnailUrl}`,
-      url: `${baseUrl}${photo.url}`,
-    })),
+    photos: toPublicPhotos(photos.get(Number(row.id))?.photos, baseUrl),
   }
 }

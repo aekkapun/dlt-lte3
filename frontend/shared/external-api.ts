@@ -107,10 +107,6 @@ export interface PublicInspection {
   directions_url: string | null
 }
 
-export interface NearbyInspection extends PublicInspection {
-  distance_km: number
-}
-
 export interface PublicInspectionPhoto {
   id: number
   thumbnail_url: string
@@ -118,7 +114,25 @@ export interface PublicInspectionPhoto {
 }
 
 export interface PublicInspectionDetail extends PublicInspection {
+  /** รูปของสถานที่ เรียงตามลำดับที่อัปโหลด รูปแรกเป็นหน้าปก — ว่างเมื่อไม่มีหรือจับคู่ไม่ได้ */
   photos: PublicInspectionPhoto[]
+}
+
+export interface NearbyInspection extends PublicInspectionDetail {
+  distance_km: number
+}
+
+/** แปลง path ของรูปเป็น URL เต็มสำหรับระบบภายนอก */
+export function toPublicPhotos(
+  photos: readonly { id: number; thumbnailUrl: string; url: string }[] | undefined,
+  baseUrl: string,
+): PublicInspectionPhoto[] {
+  const base = baseUrl.replace(/\/+$/, '')
+  return (photos ?? []).map((photo) => ({
+    id: photo.id,
+    thumbnail_url: `${base}${photo.thumbnailUrl}`,
+    url: `${base}${photo.url}`,
+  }))
 }
 
 export const COLUMNS_FOR_PUBLIC = [
@@ -172,9 +186,13 @@ export function toPublicInspection(row: PublicInspectionRow): PublicInspection {
   }
 }
 
-export function toNearbyInspection(row: PublicInspectionRow): NearbyInspection {
+export function toNearbyInspection(
+  row: PublicInspectionRow,
+  photos: PublicInspectionPhoto[] = [],
+): NearbyInspection {
   return {
     ...toPublicInspection(row),
+    photos,
     distance_km: Math.round((toNumber(row.distance_km) ?? 0) * 1000) / 1000,
   }
 }
