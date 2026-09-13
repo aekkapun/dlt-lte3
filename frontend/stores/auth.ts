@@ -1,11 +1,12 @@
 import { defineStore } from 'pinia'
 import { ROLES, isOfficeScoped, type Permission } from '#shared/rbac'
 import type { AuthUser } from '#shared/types'
+import type { MfaStatus, PendingMfaState } from '#shared/schemas/mfa'
 
 /**
  * สถานะผู้ใช้ฝั่ง client
  *
- * เก็บเฉพาะข้อมูลแสดงผล — **token อยู่ใน httpOnly cookie เท่านั้น**
+ * เก็บเฉพาะข้อมูลแสดงผล — **session อยู่ใน httpOnly cookie ที่เข้ารหัสเท่านั้น**
  * JavaScript อ่านไม่ได้และไม่ควรอ่าน (กฎข้อ 3)
  *
  * store นี้ใช้ตัดสินใจเรื่อง UI เท่านั้น ไม่ใช่ security boundary
@@ -17,13 +18,21 @@ interface MeResponse {
   role: number
   roleLabel: string
   permissions: Permission[]
+  mfa: MfaStatus | null
+  pendingMfa: PendingMfaState | null
 }
+
+export type LoginResult = { status: 'done' } | { status: 'mfa'; setup: boolean }
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<AuthUser | null>(null)
   const permissions = ref<Permission[]>([])
   const roleLabel = ref('ผู้เยี่ยมชม')
   const loaded = ref(false)
+  /** สถานะ MFA ของผู้ใช้ที่เข้าสู่ระบบแล้ว */
+  const mfa = ref<MfaStatus | null>(null)
+  /** ผ่านรหัสผ่านแล้ว รอยืนยัน MFA — ยังไม่ถือว่าเข้าสู่ระบบ */
+  const pendingMfa = ref<PendingMfaState | null>(null)
 
   const isLoggedIn = computed(() => user.value !== null)
   const role = computed(() => user.value?.role ?? ROLES.GUEST)
@@ -40,6 +49,21 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = res.user
     permissions.value = res.permissions
     roleLabel.value = res.roleLabel
+    mfa.value = res.mfa
+    pendingMfa.value = res.pendingMfa
+  }
+
+  function reset() {
+    user.value = null
+    permissions.value = []
+    roleLabel.value = 'ผู้เยี่ยมชม'
+    mfa.value = null
+    pendingMfa.value = null
+  }
+
+  /** ทุกคำขอที่เปลี่ยนสถานะต้องแนบ CSRF token — ใช้ $csrfFetch ของ nuxt-csurf */
+  function csrfFetch() {
+    return useNuxtApp().$csrfFetch
   }
 
   /**
@@ -59,30 +83,57 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       applyMe(await $fetch<MeResponse>('/api/auth/me', { headers: options.headers }))
     } catch {
-      user.value = null
-      permissions.value = []
-      roleLabel.value = 'ผู้เยี่ยมชม'
+      reset()
     } finally {
       loaded.value = true
     }
   }
 
-  async function login(username: string, password: string): Promise<void> {
-    await $fetch<{ user: AuthUser }>('/api/auth/login', {
-      method: 'POST',
-      body: { username, password },
-    })
-    // ดึง permission ที่คำนวณจาก role จริงหลัง login สำเร็จ (ฝั่ง client เบราว์เซอร์ส่ง cookie เอง)
+  /**
+   * ขั้นแรก: ยืนยันรหัสผ่านกับ Auth MDM Gateway
+   * ถ้าต้องใช้ MFA จะคืน `{ status: 'mfa' }` ให้หน้า login พาไป /mfa/verify หรือ /mfa/setup
+   */
+  async function login(username: string, password: string): Promise<LoginResult> {
+    const $csrf = csrfFetch()
+    const res = await $csrf<{ user: AuthUser } | { mfaRequired: true; setup: boolean }>(
+      '/api/auth/login',
+      { method: 'POST', body: { username, password } },
+    )
+
+    // ดึง permission และสถานะ MFA ที่คำนวณจาก role จริง (ฝั่ง client เบราว์เซอร์ส่ง cookie เอง)
     await fetchUser({ force: true })
+
+    return 'mfaRequired' in res ? { status: 'mfa', setup: res.setup } : { status: 'done' }
+  }
+
+  /** ขั้นที่สอง: กรอกรหัสจากแอปหรือรหัสสำรอง */
+  async function verifyMfa(code: string) {
+    const $csrf = csrfFetch()
+    const res = await $csrf<{ method: 'totp' | 'backup'; backupCodesRemaining: number }>(
+      '/api/mfa/verify',
+      { method: 'POST', body: { code } },
+    )
+    await fetchUser({ force: true })
+    return res
+  }
+
+  /** ยกเลิกขั้นยืนยัน MFA — เพิกถอน token ที่ Gateway */
+  async function cancelMfa(): Promise<void> {
+    const $csrf = csrfFetch()
+    try {
+      await $csrf('/api/mfa/cancel', { method: 'POST' })
+    } finally {
+      reset()
+      loaded.value = true
+    }
   }
 
   async function logout(): Promise<void> {
+    const $csrf = csrfFetch()
     try {
-      await $fetch('/api/auth/logout', { method: 'POST' })
+      await $csrf('/api/auth/logout', { method: 'POST' })
     } finally {
-      user.value = null
-      permissions.value = []
-      roleLabel.value = 'ผู้เยี่ยมชม'
+      reset()
       loaded.value = true
     }
   }
@@ -92,12 +143,16 @@ export const useAuthStore = defineStore('auth', () => {
     permissions,
     roleLabel,
     loaded,
+    mfa,
+    pendingMfa,
     isLoggedIn,
     role,
     officeScoped,
     can,
     fetchUser,
     login,
+    verifyMfa,
+    cancelMfa,
     logout,
   }
 })

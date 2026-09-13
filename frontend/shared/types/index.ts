@@ -21,7 +21,7 @@ export const ROLE = {
 
 export type RoleValue = (typeof ROLE)[keyof typeof ROLE]
 
-/** payload ที่ถอดจาก JWT (ออกโดย Yii2 modules/api ใน Phase 1) */
+/** ผู้ใช้ที่เข้าสู่ระบบแล้ว — โหลดจากตาราง `user` ทุกคำขอ (server/utils/auth.ts) */
 export interface AuthUser {
   id: number
   username: string
@@ -36,4 +36,11 @@ export interface AuthUser {
 export type MasterCodeResource = 'type_check' | 'open_time'
 
 /** action ที่บันทึกลง audit trail (PDPA — กฎข้อ 9) */
-export type AuditAction = 'create' | 'update' | 'delete' | 'bulk_delete'
+export type AuditAction =
+  | 'create'
+  | 'update'
+  | 'delete'
+  | 'bulk_delete'
+  | 'mfa_enable'
+  | 'mfa_disable'
+  | 'mfa_reset'

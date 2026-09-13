@@ -37,6 +37,8 @@ export const userSchema = z.object({
   orgFullNameDes: z.string().nullable(),
   created_at: z.number().int().nullable(),
   updated_at: z.number().int().nullable(),
+  /** เปิดใช้การยืนยันตัวตนสองขั้นตอนแล้ว */
+  mfaEnabled: z.boolean(),
 })
 
 /** payload ของการแก้ไข — จำกัดเฉพาะฟิลด์ที่ระบบนี้เป็นเจ้าของ */

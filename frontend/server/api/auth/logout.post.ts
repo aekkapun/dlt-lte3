@@ -1,26 +1,20 @@
-/** แทน SiteController::actionLogout() — ลบ cookie ฝั่ง server */
+/**
+ * POST /api/auth/logout — ออกจากระบบ
+ * เพิกถอน token ที่ Auth MDM Gateway ก่อน แล้วล้าง session
+ */
 export default defineApiHandler(async (event) => {
-  const config = useRuntimeConfig()
-  const user = await getAuthUser(event)
+  const session = await useAppSession(event)
+  const { uid, gatewayToken, pending } = session.data
 
-  deleteCookie(event, config.authCookieName, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-  })
+  await gatewayLogout(gatewayToken ?? pending?.gatewayToken)
+  await session.clear()
 
-  if (user) {
-    console.info(
-      JSON.stringify({
-        level: 'info',
-        ts: new Date().toISOString(),
-        ip: getClientIp(event),
-        event: 'logout',
-        userId: user.id,
-        username: user.username,
-      }),
-    )
+  if (uid || pending) {
+    logAuthEvent('info', {
+      ip: getClientIp(event),
+      event: 'logout',
+      userId: uid ?? pending?.uid,
+    })
   }
 
   return { success: true }

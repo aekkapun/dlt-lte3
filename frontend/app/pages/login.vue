@@ -4,7 +4,8 @@ import { loginSchema, type LoginInput } from '#shared/schemas/auth'
 
 /**
  * แทน `views/site/login.php` + SiteController::actionLogin()
- * ยืนยันตัวตนผ่าน SSO ของกรมที่ `server/api/auth/login.post.ts`
+ * ขั้นที่ 1: ยืนยันรหัสผ่านกับ DLT Auth MDM Gateway (`server/api/auth/login.post.ts`)
+ * ขั้นที่ 2: ถ้าต้องใช้ MFA จะไปหน้า /mfa/verify หรือ /mfa/setup
  */
 
 definePageMeta({ layout: 'blank' })
@@ -40,10 +41,20 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
   busy.value = true
 
   try {
-    await auth.login(event.data.username, event.data.password)
+    const result = await auth.login(event.data.username, event.data.password)
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
     // รับเฉพาะ path ภายในระบบ ป้องกัน open redirect
-    await navigateTo(redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/')
+    const target = redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/'
+
+    if (result.status === 'mfa') {
+      await navigateTo({
+        path: result.setup ? '/mfa/setup' : '/mfa/verify',
+        query: target === '/' ? undefined : { redirect: target },
+      })
+      return
+    }
+
+    await navigateTo(target)
   } catch (err) {
     generalError.value =
       (err as { data?: { message?: string } })?.data?.message ??

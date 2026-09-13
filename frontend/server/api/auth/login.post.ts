@@ -1,29 +1,21 @@
 import { loginSchema } from '#shared/schemas/auth'
-import type { AuthOutcome } from '../../services/auth.service'
+import type { AuthUser } from '#shared/types'
 
 /**
- * POST /api/auth/login — ยืนยันตัวตนผ่าน SSO ของกรมโดยตรง
+ * POST /api/auth/login — ยืนยันตัวตนกับ DLT Auth MDM Gateway
  *
- * แทน Yii2 `SiteController::actionLogin()` และ `modules/api/controllers/AuthController.php`
- * **ไม่ต้องเปิด Yii2 อีกต่อไป** — ตรรกะทั้งหมดอยู่ใน `server/services/auth.service.ts`
- *
- * กฎข้อ 3: token เก็บใน httpOnly cookie เท่านั้น ห้ามใช้ localStorage
+ * ผลลัพธ์มี 2 แบบ:
+ *  - `{ user }`                         เข้าสู่ระบบสมบูรณ์ (ไม่ต้องใช้ MFA)
+ *  - `{ mfaRequired: true, setup }`     ผ่านรหัสผ่านแล้ว ต้องไปหน้า /mfa/verify หรือ /mfa/setup ต่อ
+ *                                       ระหว่างนี้ **ยังไม่ถือว่าเข้าสู่ระบบ** — เรียก API อื่นไม่ได้
  */
 
-const INVALID_CREDENTIALS = 'ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง'
+type LoginResponse = { user: AuthUser } | { mfaRequired: true; setup: boolean }
 
-function logAuthEvent(level: 'info' | 'warn' | 'error', fields: Record<string, unknown>) {
-  const line = JSON.stringify({ level, ts: new Date().toISOString(), ...fields })
-  if (level === 'error') console.error(line)
-  else if (level === 'warn') console.warn(line)
-  else console.info(line)
-}
-
-export default defineApiHandler(async (event) => {
-  const config = useRuntimeConfig()
+export default defineApiHandler(async (event): Promise<LoginResponse> => {
   const ip = getClientIp(event)
 
-  // SEC-8: ระบบเดิมไม่มี rate limit — 5 ครั้ง/นาที/IP
+  // 5 ครั้ง/นาที/IP — ป้องกันการเดารหัสผ่านผ่านระบบนี้
   consumeRateLimit(`login:${ip}`, { limit: 5, windowMs: 60_000 })
 
   const input = await readValidatedBodyOrThrow(event, loginSchema)
@@ -33,7 +25,7 @@ export default defineApiHandler(async (event) => {
   try {
     outcome = await authenticate(input.username, input.password)
   } catch (err) {
-    const isConfig = err instanceof AuthUnavailableError && err.kind === 'config'
+    const isConfig = err instanceof GatewayUnavailableError && err.kind === 'config'
 
     logAuthEvent('error', {
       ip,
@@ -49,28 +41,13 @@ export default defineApiHandler(async (event) => {
   }
 
   if (!outcome.ok) {
-    logAuthEvent('warn', {
-      ip,
-      event: 'login_rejected',
-      reason: outcome.reason,
-      username: input.username,
-      ...(outcome.reason === 'invalid_profile' ? { fields: outcome.fields } : {}),
-    })
+    logAuthEvent('warn', { ip, event: 'login_rejected', reason: outcome.reason, username: input.username })
 
     if (outcome.reason === 'account_disabled') {
       throw createError({
         statusCode: 403,
         statusMessage: 'Forbidden',
-        message: 'บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ',
-      })
-    }
-
-    if (outcome.reason === 'invalid_profile') {
-      throw createError({
-        statusCode: 403,
-        statusMessage: 'Forbidden',
-        message:
-          'ข้อมูลบุคลากรจากระบบ MDM ไม่ครบถ้วน (เช่น ตำแหน่งหรือสำนักงานต้นสังกัด) กรุณาติดต่อผู้ดูแลระบบ',
+        message: 'บัญชีนี้ถูกระงับการใช้งานในระบบนี้ กรุณาติดต่อผู้ดูแลระบบ',
       })
     }
 
@@ -78,29 +55,49 @@ export default defineApiHandler(async (event) => {
     throw createError({
       statusCode: 401,
       statusMessage: 'Unauthorized',
-      message: INVALID_CREDENTIALS,
+      message: 'ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง',
     })
   }
 
-  const { token, expiresIn } = await issueAuthToken(outcome.user)
-
-  setCookie(event, config.authCookieName, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/',
-    maxAge: expiresIn,
-  })
-
   resetRateLimit(`login:${ip}`)
 
-  logAuthEvent('info', {
-    ip,
-    event: 'login_success',
-    method: outcome.method,
-    userId: outcome.user.id,
-    username: outcome.user.username,
-  })
+  const { user, gatewayToken } = outcome
+  const challenge = mfaChallengeFor(user.role, await hasEnabledMfa(user.id), mfaPolicy())
 
-  return { user: outcome.user }
+  // เริ่มใหม่ทุกครั้ง — ไม่ให้ session เดิม (ถ้ามี) ปนกับการเข้าสู่ระบบครั้งนี้
+  const previous = await useAppSession(event)
+  if (previous.data.gatewayToken || previous.data.pending) {
+    await gatewayLogout(previous.data.gatewayToken ?? previous.data.pending?.gatewayToken)
+  }
+  await previous.clear()
+
+  if (challenge.required) {
+    try {
+      assertMfaConfigured()
+    } catch (err) {
+      await gatewayLogout(gatewayToken)
+      throw err
+    }
+
+    const session = await useAppSession(event)
+    await session.update({
+      pending: { uid: user.id, gatewayToken, setup: challenge.setup, at: Date.now(), attempts: 0 },
+    })
+
+    logAuthEvent('info', {
+      ip,
+      event: 'login_password_ok_mfa_pending',
+      userId: user.id,
+      username: user.username,
+      setup: challenge.setup,
+    })
+
+    return { mfaRequired: true, setup: challenge.setup }
+  }
+
+  await promoteSession(event, { uid: user.id, gatewayToken, mfaVerified: false })
+
+  logAuthEvent('info', { ip, event: 'login_success', userId: user.id, username: user.username })
+
+  return { user }
 })

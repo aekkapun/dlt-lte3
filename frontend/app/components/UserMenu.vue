@@ -34,6 +34,15 @@ const items = computed<DropdownMenuItem[][]>(() => [
   ],
   [
     {
+      label: 'ความปลอดภัยของบัญชี',
+      icon: 'i-lucide-shield-check',
+      to: '/account/security',
+      badge:
+        auth.mfa?.available && !auth.mfa.enabled
+          ? { label: 'ยังไม่เปิด MFA', color: 'warning' as const, variant: 'subtle' as const }
+          : undefined,
+    },
+    {
       label: 'การแสดงผล',
       icon: 'i-lucide-sun-moon',
       children: [

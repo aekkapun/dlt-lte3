@@ -1,4 +1,3 @@
-import { SignJWT, jwtVerify, type JWTPayload } from 'jose'
 import type { H3Event } from 'h3'
 import { ROLES, can, isOfficeScoped, type Permission } from '#shared/rbac'
 import type { AuthUser } from '#shared/types'
@@ -9,91 +8,42 @@ import type { AuthUser } from '#shared/types'
  * กฎข้อ 8: ห้ามพึ่ง middleware ฝั่ง client อย่างเดียว
  * middleware ใน app/middleware/ ทำหน้าที่แค่ redirect ให้ UX ดี ไม่ใช่ security boundary
  *
- * Token ออกโดย Nuxt เอง (`issueAuthToken`) หลังยืนยันตัวตนผ่าน SSO — ไม่ต้องพึ่ง Yii2 แล้ว
- * รูปแบบ claim / อายุ / issuer ตรงกับ Yii2 `modules/api/Jwt.php` ทุกประการ
- * จึงยังใช้ secret ร่วมกับ Yii2 ได้ระหว่างเปิดสองระบบคู่ขนาน
- * เก็บใน httpOnly cookie — กฎข้อ 3: ห้ามใช้ localStorage เก็บ token
+ * ผู้ใช้ยืนยันตัวตนกับ Auth MDM Gateway (+ MFA) แล้วได้ session ที่เข้ารหัส (`server/utils/session.ts`)
+ * ทุกคำขออ่านข้อมูลผู้ใช้จากฐานข้อมูลใหม่ — การเปลี่ยนสิทธิ์หรือปิดบัญชีจึงมีผลทันที
+ * ไม่ต้องรอให้ token เดิมหมดอายุเหมือนระบบ JWT ก่อนหน้า
  */
-
-/** อายุ token (วินาที) — 8 ชั่วโมงเท่ากับหนึ่งวันทำการ ค่าเดียวกับ `Jwt::TTL_SECONDS` */
-export const AUTH_TOKEN_TTL_SECONDS = 28_800
-
-let cachedSecret: Uint8Array | null = null
-
-function getSecret(): Uint8Array {
-  if (cachedSecret) return cachedSecret
-  const { authSecret } = useRuntimeConfig()
-  if (!authSecret || authSecret.length < 32) {
-    throw new Error('NUXT_AUTH_SECRET ต้องถูกกำหนดและยาวอย่างน้อย 32 ตัวอักษร')
-  }
-  cachedSecret = new TextEncoder().encode(authSecret)
-  return cachedSecret
-}
-
-interface DltJwtPayload extends JWTPayload {
-  uid: number
-  username: string
-  role: number
-  fullName: string
-  offLocCode: string | null
-  offLocDesc: string | null
-}
-
-/** ออก JWT (HS256) ให้ผู้ใช้ที่ยืนยันตัวตนแล้ว */
-export async function issueAuthToken(
-  user: AuthUser,
-): Promise<{ token: string; expiresIn: number }> {
-  const { authIssuer } = useRuntimeConfig()
-  const now = Math.floor(Date.now() / 1000)
-
-  const token = await new SignJWT({
-    uid: user.id,
-    username: user.username,
-    role: user.role,
-    fullName: user.fullName,
-    offLocCode: user.offLocCode,
-    offLocDesc: user.offLocDesc,
-  })
-    .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
-    .setIssuer(authIssuer)
-    .setIssuedAt(now)
-    .setNotBefore(now)
-    .setExpirationTime(now + AUTH_TOKEN_TTL_SECONDS)
-    .sign(getSecret())
-
-  return { token, expiresIn: AUTH_TOKEN_TTL_SECONDS }
-}
 
 /**
- * อ่านและตรวจสอบ token จาก cookie
- * คืน null ถ้าไม่มี token หรือ token ใช้ไม่ได้ (ไม่โยน error — ให้ผู้เรียกตัดสินใจ)
+ * ผู้ใช้ที่เข้าสู่ระบบสมบูรณ์แล้ว (ผ่าน MFA ถ้าจำเป็น) — คืน null ถ้าไม่ใช่
+ * ผลถูกเก็บไว้ใน `event.context` เพื่อไม่ query ซ้ำในคำขอเดียวกัน
  */
 export async function getAuthUser(event: H3Event): Promise<AuthUser | null> {
-  const config = useRuntimeConfig()
-  const token = getCookie(event, config.authCookieName)
-  if (!token) return null
+  if (event.context.authUser !== undefined) return event.context.authUser as AuthUser | null
 
-  try {
-    const { payload } = await jwtVerify<DltJwtPayload>(token, getSecret(), {
-      issuer: config.authIssuer,
-      algorithms: ['HS256'],
-      clockTolerance: 5,
-    })
+  const session = await useAppSession(event)
+  const uid = activeLogin(session.data)
 
-    if (typeof payload.uid !== 'number' || typeof payload.role !== 'number') return null
+  let user: AuthUser | null = null
 
-    return {
-      id: payload.uid,
-      username: payload.username,
-      role: payload.role,
-      fullName: payload.fullName,
-      offLocCode: payload.offLocCode ?? null,
-      offLocDesc: payload.offLocDesc ?? null,
+  if (uid !== null) {
+    user = await findActiveAuthUser(uid)
+
+    // บัญชีถูกปิดหรือถูกลบระหว่างใช้งาน — ตัด session ทันที
+    if (!user) {
+      await session.clear()
+    } else if (
+      !session.data.mfaVerified &&
+      isMfaRequiredForRole(user.role, readMfaPolicy(useRuntimeConfig()))
+    ) {
+      // ถูกยกระดับเป็นสิทธิ์ที่บังคับ MFA ระหว่างใช้งาน — ต้องเข้าสู่ระบบใหม่เพื่อตั้งค่า MFA
+      await gatewayLogout(session.data.gatewayToken)
+      await session.clear()
+      user = null
     }
-  } catch {
-    // token หมดอายุ / ลายเซ็นไม่ถูกต้อง / issuer ไม่ตรง
-    return null
   }
+
+  event.context.authUser = user
+  return user
 }
 
 /** บังคับว่าต้อง login — โยน 401 ถ้าไม่ผ่าน */

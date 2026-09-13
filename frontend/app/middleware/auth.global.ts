@@ -19,6 +19,9 @@ import { PERMISSIONS, type Permission } from '#shared/rbac'
  */
 const PUBLIC_ROUTES = new Set(['/login', '/map'])
 
+/** หน้ายืนยันตัวตนขั้นที่สอง — เข้าได้เฉพาะตอนมี pending MFA */
+const MFA_ROUTES = new Set(['/mfa/verify', '/mfa/setup'])
+
 /**
  * สิทธิ์ที่แต่ละกลุ่มเส้นทางต้องการ
  *
@@ -40,6 +43,20 @@ export default defineNuxtRouteMiddleware(async (to) => {
   await auth.fetchUser({
     headers: import.meta.server ? useRequestHeaders(['cookie']) : undefined,
   })
+
+  // ผ่านรหัสผ่านแล้วแต่ยังไม่ผ่าน MFA — อยู่ได้เฉพาะหน้ายืนยัน MFA และหน้าสาธารณะ
+  const mfaPage = auth.pendingMfa?.setup ? '/mfa/setup' : '/mfa/verify'
+
+  if (MFA_ROUTES.has(to.path)) {
+    if (auth.isLoggedIn) return navigateTo('/')
+    if (!auth.pendingMfa) return navigateTo('/login')
+    if (to.path !== mfaPage) return navigateTo(mfaPage)
+    return
+  }
+
+  if (auth.pendingMfa && !PUBLIC_ROUTES.has(to.path)) {
+    return navigateTo(mfaPage)
+  }
 
   if (PUBLIC_ROUTES.has(to.path)) {
     // login แล้วไม่ต้องกลับมาหน้า login อีก — เทียบเท่า `if (!Yii::$app->user->isGuest) goHome()`

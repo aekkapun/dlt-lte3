@@ -85,6 +85,14 @@ const columns: DataTableColumn<UserRecord>[] = [
     badge: (row) => ({ label: roleLabel(row.role), color: roleColor(row.role) }),
   },
   {
+    key: 'mfaEnabled',
+    label: 'MFA',
+    badge: (row) =>
+      row.mfaEnabled
+        ? { label: 'เปิดแล้ว', color: 'success' }
+        : { label: 'ยังไม่เปิด', color: 'neutral' },
+  },
+  {
     key: 'status',
     label: 'สถานะ',
     sortable: true,
@@ -158,6 +166,34 @@ async function save() {
     formError.value = readApiMessage(err, 'ไม่สามารถบันทึกได้')
   } finally {
     saving.value = false
+  }
+}
+
+const mfaResetOpen = ref(false)
+const mfaResetting = ref(false)
+
+async function resetMfa() {
+  if (!editing.value) return
+
+  mfaResetting.value = true
+
+  try {
+    await $fetch(`/api/users/${editing.value.id}/mfa-reset`, {
+      method: 'POST',
+      headers: { 'csrf-token': csrf },
+    })
+
+    toast.success(
+      'รีเซ็ต MFA แล้ว',
+      `${editing.value.fullName || editing.value.username} ต้องตั้งค่าการยืนยันตัวตนสองขั้นตอนใหม่`,
+    )
+    editing.value = { ...editing.value, mfaEnabled: false }
+    mfaResetOpen.value = false
+    await list.load()
+  } catch (err) {
+    toast.error('รีเซ็ตไม่สำเร็จ', readApiMessage(err, 'ไม่สามารถรีเซ็ต MFA ได้'))
+  } finally {
+    mfaResetting.value = false
   }
 }
 
@@ -266,6 +302,29 @@ onMounted(() => list.load())
             description="ระบบไม่อนุญาตให้ลดสิทธิ์หรือปิดใช้งานบัญชีตนเอง"
           />
 
+          <div
+            class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-default px-3 py-2"
+          >
+            <div class="flex items-center gap-2 text-sm">
+              <UIcon name="i-lucide-smartphone" class="size-4 text-muted" />
+              <span class="text-default">การยืนยันตัวตนสองขั้นตอน</span>
+              <UBadge
+                :label="editing.mfaEnabled ? 'เปิดแล้ว' : 'ยังไม่เปิด'"
+                :color="editing.mfaEnabled ? 'success' : 'neutral'"
+                variant="subtle"
+              />
+            </div>
+            <UButton
+              v-if="editing.mfaEnabled"
+              label="รีเซ็ต MFA"
+              icon="i-lucide-rotate-ccw"
+              color="error"
+              variant="ghost"
+              size="sm"
+              @click="mfaResetOpen = true"
+            />
+          </div>
+
           <URadioGroup
             v-model="roleModel"
             legend="ระดับสิทธิ์"
@@ -295,5 +354,15 @@ onMounted(() => list.load())
         </div>
       </template>
     </UModal>
+    <ConfirmDialog
+      :open="mfaResetOpen"
+      title="รีเซ็ตการยืนยันตัวตนสองขั้นตอน"
+      :message="`ใช้เมื่อ ${editing?.fullName || editing?.username || ''} ทำโทรศัพท์หายและไม่มีรหัสสำรอง
+ผู้ใช้ต้องตั้งค่า MFA ใหม่ และระบบจะบันทึกว่าคุณเป็นผู้รีเซ็ต`"
+      confirm-label="รีเซ็ต MFA"
+      :busy="mfaResetting"
+      @confirm="resetMfa"
+      @cancel="mfaResetOpen = false"
+    />
   </AppPage>
 </template>

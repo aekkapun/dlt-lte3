@@ -31,6 +31,7 @@ interface UserRow extends RowDataPacket {
   orgFullNameDes: string | null
   created_at: number | null
   updated_at: number | null
+  mfa_enabled: number | null
 }
 
 interface CountRow extends RowDataPacket {
@@ -59,13 +60,15 @@ function toModel(row: UserRow): UserRecord {
     orgFullNameDes: row.orgFullNameDes,
     created_at: row.created_at === null ? null : Number(row.created_at),
     updated_at: row.updated_at === null ? null : Number(row.updated_at),
+    mfaEnabled: Number(row.mfa_enabled) === 1,
   }
 }
 
 /** คอลัมน์ที่ดึงออกมา — ไม่รวม `password_hash`, `auth_key`, `password_reset_token` */
 const SELECT_COLUMNS = `\`id\`, \`username\`, \`id_no\`, \`role\`, \`status\`, \`title\`, \`name\`,
   \`surname\`, \`positionDesc\`, \`offLocCode\`, \`offLocDesc\`, \`orgFullNameDes\`,
-  \`created_at\`, \`updated_at\``
+  \`created_at\`, \`updated_at\`,
+  (SELECT \`enabled\` FROM \`user_mfa\` WHERE \`user_mfa\`.\`user_id\` = \`user\`.\`id\`) AS \`mfa_enabled\``
 
 export async function listUsers(params: UserListQuery): Promise<Paginated<UserRecord>> {
   const builder = new FilterBuilder()

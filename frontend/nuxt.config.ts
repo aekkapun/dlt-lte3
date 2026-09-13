@@ -5,6 +5,12 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
+  // พอร์ตของ dev server (`npm run dev`)
+  // production (`node .output/server/index.mjs`) ไม่อ่านค่านี้ — ต้องตั้ง env `PORT=3800` แทน
+  devServer: {
+    port: 3800,
+  },
+
   modules: ['@nuxt/ui', '@pinia/nuxt', 'nuxt-csurf'],
 
   // Nuxt UI (dashboard template) — ฟอนต์โหลดจาก Google Fonts ผ่าน <link> ด้านล่าง
@@ -44,7 +50,9 @@ export default defineNuxtConfig({
   // โมดูลนี้แนบ header `csrf-token` ให้ $fetch ฝั่ง client อัตโนมัติ
   csurf: {
     https: process.env.NODE_ENV === 'production',
-    cookieKey: '__Host-csrf',
+    // `__Host-` บังคับ cookie ที่มี Secure — เบราว์เซอร์ทิ้ง cookie นี้บน http://localhost
+    // ทำให้ทุกคำขอ POST/PUT/DELETE ตอนพัฒนาได้ 403 "CSRF Token Mismatch" จึงใช้เฉพาะ production
+    cookieKey: process.env.NODE_ENV === 'production' ? '__Host-csrf' : 'csrf',
     cookie: {
       path: '/',
       httpOnly: true,
@@ -66,10 +74,21 @@ export default defineNuxtConfig({
     },
     // รากของไฟล์แนบ — ต้องอยู่ **นอก** public/ (Phase 0 SEC-2)
     storageRoot: './storage',
-    // secret เดียวกับที่ Yii2 modules/api ใช้เซ็น token (HS256)
+    // ─── ยืนยันตัวตน: DLT Auth MDM Gateway + MFA ───
+    // secret สำหรับเข้ารหัส session cookie — ยาวอย่างน้อย 32 ตัวอักษร
     authSecret: '',
-    authIssuer: 'DLT_INSPECTION_LOCATOR',
-    authCookieName: 'dlt_il_token',
+    authCookieName: 'dlt_il_session',
+    // ลงทะเบียน app ที่หน้า Admin ของ Gateway เพื่อรับ app_id / app_secret (ห้ามอยู่ใน public)
+    authGatewayUrl: 'https://it-asset.dlt.go.th/auth-mdm',
+    authAppId: '',
+    authAppSecret: '',
+    // MFA (TOTP) — 'false' เพื่อปิดทั้งระบบ · requiredMinRole: 99 = บังคับผู้ดูแลระบบ, 50 = หัวหน้างานขึ้นไป, 0 = ไม่บังคับ
+    mfaEnabled: 'true',
+    mfaRequiredMinRole: '99',
+    // กุญแจเข้ารหัส TOTP secret ในฐานข้อมูล — hex 64 ตัว (คนละค่ากับ authSecret)
+    mfaSecretKey: '',
+    // ชื่อที่แสดงในแอป Authenticator
+    mfaIssuer: 'DLT แผนที่ ตรอ.',
     // DLT GIS Center — แผนที่ฐาน NOSTRA และค้นหาสถานที่ (token อยู่ฝั่ง server เท่านั้น)
     // เบราว์เซอร์เรียกผ่าน /api/gis/* ที่ proxy ให้ จึงไม่มี key ใดหลุดไปฝั่ง client
     gisCenterUrl: 'https://giscenter-api.dlt.go.th',
