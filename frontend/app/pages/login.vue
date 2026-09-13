@@ -66,8 +66,8 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col items-center justify-center gap-6 p-4">
-    <UPageCard variant="subtle" class="w-full max-w-md bg-default/90 backdrop-blur">
+  <div class="flex min-h-dvh flex-col items-center justify-center gap-6 p-4 pb-24">
+    <UPageCard variant="subtle" class="w-full max-w-md bg-default/95 shadow-2xl shadow-black/25 ring-white/20 backdrop-blur">
       <div class="flex flex-col items-center gap-3 text-center">
         <BrandMark size="lg" collapsed />
         <div>
@@ -99,9 +99,9 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
       </UAuthForm>
     </UPageCard>
 
-    <p class="flex items-center gap-1.5 text-xs text-muted">
+    <p class="flex items-center gap-1.5 text-sm text-white/90">
       <UIcon name="i-lucide-map" class="size-4" />
-      <NuxtLink to="/map" class="underline-offset-2 hover:underline">
+      <NuxtLink to="/map" class="underline underline-offset-4 decoration-white/40 hover:decoration-white">
         ดูแผนที่สถานตรวจสภาพรถโดยไม่ต้องเข้าสู่ระบบ
       </NuxtLink>
     </p>
