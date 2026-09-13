@@ -61,6 +61,15 @@ function applyFilters() {
   }
 }
 
+/** จุดที่คลิกบนแผนที่ — เปิดหน้าต่างรายละเอียดพร้อมรูป */
+const selectedPoint = ref<InspectionMapPoint | null>(null)
+const detailOpen = ref(false)
+
+function onSelectPoint(point: InspectionMapPoint) {
+  selectedPoint.value = point
+  detailOpen.value = true
+}
+
 function resetFilters() {
   filters.province = ALL
   filters.type_check = ALL
@@ -134,6 +143,13 @@ function resetFilters() {
       description="กรุณาลองใหม่อีกครั้ง"
     />
 
-    <InspectionMap :points="points" height="520px" />
+    <InspectionMap
+      :points="points"
+      :selected-id="detailOpen ? selectedPoint?.id ?? null : null"
+      height="520px"
+      @select="onSelectPoint"
+    />
+
+    <InspectionDetailModal v-model:open="detailOpen" :point="selectedPoint" />
   </AppPage>
 </template>

@@ -50,6 +50,46 @@ export async function listUploads(ref: string, conn?: PoolConnection): Promise<U
   return rows.map(toModel)
 }
 
+export interface UploadSummary {
+  count: number
+  /** ภาพย่อของรูปแรก — ใช้เป็นรูปหน้าปกในตารางรายการ */
+  coverThumbnailUrl: string | null
+}
+
+/** จำนวนไฟล์และรูปหน้าปกของหลาย ref พร้อมกัน — query เดียว */
+export async function summarizeUploadsByRefs(refs: string[]): Promise<Map<string, UploadSummary>> {
+  const result = new Map<string, UploadSummary>()
+
+  if (refs.length === 0) return result
+
+  interface Row extends RowDataPacket {
+    ref: string
+    total: number
+    cover: string | null
+  }
+
+  const placeholders = refs.map(() => '?').join(', ')
+
+  const rows = await query<Row>(
+    `SELECT u.\`ref\`, COUNT(*) AS total,
+            (SELECT c.\`real_filename\` FROM \`uploads\` c
+              WHERE c.\`ref\` = u.\`ref\` ORDER BY c.\`upload_id\` ASC LIMIT 1) AS cover
+       FROM \`uploads\` u
+      WHERE u.\`ref\` IN (${placeholders})
+      GROUP BY u.\`ref\``,
+    refs,
+  )
+
+  for (const row of rows) {
+    result.set(row.ref, {
+      count: Number(row.total),
+      coverThumbnailUrl: row.cover ? `/api/files/photo/${row.ref}/thumbnail/${row.cover}` : null,
+    })
+  }
+
+  return result
+}
+
 /** นับจำนวนไฟล์ของหลาย ref พร้อมกัน — ใช้แสดงในตารางรายการ */
 export async function countUploadsByRefs(refs: string[]): Promise<Map<string, number>> {
   const result = new Map<string, number>()

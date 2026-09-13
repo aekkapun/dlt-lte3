@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import type { InspectionLocationInput } from '#shared/schemas/inspection-location'
+import type {
+  InspectionLocation,
+  InspectionLocationInput,
+} from '#shared/schemas/inspection-location'
 
 /**
  * M-6 — บันทึกข้อมูลสถานตรวจสภาพรถใหม่
  *
- * แทน `LocationController::actionCreate()` ซึ่งในระบบเดิมใช้งานไม่ได้เลย
- * (โค้ดถูก comment ทิ้งแล้ว render view `line` ที่ไม่มีอยู่จริง — Phase 0 ภาคผนวก A)
+ * กรอกข้อมูล ปักหมุด และเลือกรูปได้ในหน้าเดียว
+ * กดบันทึกแล้ว ระบบสร้างข้อมูล (ได้ `ref` จาก server) แล้วอัปโหลดรูปที่เลือกไว้ต่อทันที
+ * — ไม่ต้องบันทึกก่อนแล้วค่อยกลับมาเพิ่มรูปเหมือนเดิม
  *
- * ขั้นตอน: บันทึกข้อมูลก่อน → ระบบสร้าง `ref` ให้ → จึงอัปโหลดรูปได้
- * ต่างจากระบบเดิมที่ให้ browser ถือ `ref` ไว้ใน hidden input ตั้งแต่ต้น
- * ซึ่งเป็นต้นเหตุให้ปลอมค่าแล้วเขียนไฟล์นอกโฟลเดอร์ได้ (Phase 0 SEC-2)
+ * `ref` ยังสร้างที่ server เท่านั้น ไม่รับจาก browser (Phase 0 SEC-2)
  */
 
 useHead({ title: 'บันทึกข้อมูลสถานตรวจสภาพรถ' })
@@ -18,7 +20,16 @@ const toast = useNotify()
 const { csrf } = useCsrf()
 
 const saving = ref(false)
+const savingStep = ref('')
 const serverErrors = ref<Record<string, string[]>>({})
+const formRef = useTemplateRef<{
+  dirty: boolean
+  markSaved: () => void
+  uploadQueued: (ref: string) => Promise<number>
+  queuedPhotos: number
+}>('formRef')
+
+const { allowLeave } = useUnsavedGuard(() => !!formRef.value?.dirty || (formRef.value?.queuedPhotos ?? 0) > 0)
 
 const breadcrumb = [
   { label: 'จัดการข้อมูล ตรอ.', icon: 'i-lucide-building-2', to: '/locations' },
@@ -27,23 +38,38 @@ const breadcrumb = [
 
 async function onSubmit(input: InspectionLocationInput) {
   saving.value = true
+  savingStep.value = 'กำลังบันทึกข้อมูล…'
   serverErrors.value = {}
 
   try {
-    const created = await $fetch<{ id: number }>('/api/inspection-locations', {
+    const created = await $fetch<InspectionLocation>('/api/inspection-locations', {
       method: 'POST',
       headers: { 'csrf-token': csrf },
       body: input,
     })
 
-    toast.success('บันทึกสำเร็จ', 'บันทึกข้อมูลเรียบร้อยแล้ว ต่อไปสามารถเพิ่มรูปภาพได้')
+    formRef.value?.markSaved()
 
+    let failed = 0
+    if (created.ref && (formRef.value?.queuedPhotos ?? 0) > 0) {
+      savingStep.value = 'กำลังอัปโหลดรูป…'
+      failed = await formRef.value!.uploadQueued(created.ref)
+    }
+
+    if (failed > 0) {
+      toast.warning('บันทึกข้อมูลแล้ว แต่อัปโหลดรูปไม่สำเร็จบางรูป', `${failed} รูป — เพิ่มใหม่ได้ในหน้าแก้ไข`)
+    } else {
+      toast.success('บันทึกสำเร็จ', `บันทึก ${created.name ?? 'ข้อมูล'} เรียบร้อยแล้ว`)
+    }
+
+    allowLeave()
     await navigateTo(`/locations/${created.id}`)
   } catch (err) {
     serverErrors.value = readApiFieldErrors(err)
     toast.error('บันทึกไม่สำเร็จ', readApiMessage(err, 'ไม่สามารถบันทึกข้อมูลได้'))
   } finally {
     saving.value = false
+    savingStep.value = ''
   }
 }
 </script>
@@ -54,22 +80,18 @@ async function onSubmit(input: InspectionLocationInput) {
       <UBreadcrumb :items="breadcrumb" />
     </template>
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-4">
-      <UAlert
-        color="info"
-        variant="subtle"
-        icon="i-lucide-info"
-        title="บันทึกข้อมูลให้เรียบร้อยก่อน"
-        description="จากนั้นระบบจะพาไปยังหน้าแก้ไขเพื่อเพิ่มรูปภาพสถานที่"
-      />
+    <template #right>
+      <UBadge v-if="savingStep" color="primary" variant="subtle" :label="savingStep" />
+    </template>
 
-      <InspectionLocationForm
-        :model="null"
-        :server-errors="serverErrors"
-        :busy="saving"
-        @submit="onSubmit"
-        @cancel="navigateTo('/locations')"
-      />
-    </div>
+    <InspectionLocationForm
+      ref="formRef"
+      :model="null"
+      :server-errors="serverErrors"
+      :busy="saving"
+      submit-label="บันทึกข้อมูลใหม่"
+      @submit="onSubmit"
+      @cancel="navigateTo('/locations')"
+    />
   </AppPage>
 </template>

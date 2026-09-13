@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import type { TabsItem } from '@nuxt/ui'
 import type {
   InspectionLocationInput,
   InspectionLocationWithRelations,
 } from '#shared/schemas/inspection-location'
+import { hasUsableCoords } from '#shared/coords'
 
 /**
  * M-6 / M-9 — แก้ไขข้อมูลสถานตรวจสภาพรถ พร้อมจัดการรูปภาพ
  *
  * แทน `views/location/update.php` + `views/location/view.php`
- * และ `LocationController::actionUpdate($id)`
+ * รวมข้อมูล แผนที่ และรูปไว้ในหน้าเดียว (ไม่แยกแท็บ) — รูปอัปโหลดทันทีที่เลือก
  */
 
 const route = useRoute()
@@ -26,22 +26,23 @@ useHead({ title: () => data.value?.name ?? 'แก้ไขข้อมูลส
 
 const saving = ref(false)
 const serverErrors = ref<Record<string, string[]>>({})
-const tab = ref<'form' | 'photos'>('form')
+const formRef = useTemplateRef<{ dirty: boolean; markSaved: () => void }>('formRef')
 
-const tabs = computed<TabsItem[]>(() => [
-  { label: 'ข้อมูลทั่วไป', icon: 'i-lucide-file-text', value: 'form' },
-  {
-    label: 'รูปภาพ',
-    icon: 'i-lucide-images',
-    value: 'photos',
-    badge: { label: String(data.value?.photoCount ?? 0), color: 'neutral', variant: 'subtle' },
-  },
-])
+useUnsavedGuard(() => !!formRef.value?.dirty)
 
 const breadcrumb = computed(() => [
   { label: 'จัดการข้อมูล ตรอ.', icon: 'i-lucide-building-2', to: '/locations' },
   { label: data.value?.name ?? 'แก้ไขข้อมูล' },
 ])
+
+const pinned = computed(() => hasUsableCoords(data.value?.lat ?? null, data.value?.lng ?? null))
+
+/** ลิงก์นำทาง — GIS Center ไม่มีบริการนำทาง จึงยังเปิดใน Google Maps */
+const directionsUrl = computed(() =>
+  data.value && pinned.value
+    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${data.value.lat},${data.value.lng}`)}`
+    : null,
+)
 
 async function onSubmit(input: InspectionLocationInput) {
   saving.value = true
@@ -54,6 +55,7 @@ async function onSubmit(input: InspectionLocationInput) {
       body: input,
     })
 
+    formRef.value?.markSaved()
     toast.success('บันทึกสำเร็จ', 'แก้ไขข้อมูลเรียบร้อยแล้ว')
     await refresh()
   } catch (err) {
@@ -63,17 +65,14 @@ async function onSubmit(input: InspectionLocationInput) {
     saving.value = false
   }
 }
-
-/** ลิงก์นำทาง — GIS Center ไม่มีบริการนำทาง จึงยังเปิดใน Google Maps */
-const directionsUrl = computed(() =>
-  data.value && data.value.lat !== null && data.value.lng !== null
-    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${data.value.lat},${data.value.lng}`)}`
-    : null,
-)
 </script>
 
 <template>
   <AppPage id="location-edit" :title="data?.name ?? 'แก้ไขข้อมูล ตรอ.'" icon="i-lucide-building-2">
+    <template #toolbar>
+      <UBreadcrumb :items="breadcrumb" />
+    </template>
+
     <template #right>
       <UButton
         v-if="directionsUrl"
@@ -83,11 +82,8 @@ const directionsUrl = computed(() =>
         label="นำทาง"
         color="neutral"
         variant="outline"
+        class="hidden sm:inline-flex"
       />
-    </template>
-
-    <template #toolbar>
-      <UBreadcrumb :items="breadcrumb" />
     </template>
 
     <UAlert
@@ -96,37 +92,55 @@ const directionsUrl = computed(() =>
       variant="subtle"
       icon="i-lucide-circle-x"
       title="ไม่พบข้อมูลสถานตรวจสภาพรถที่ต้องการ"
+      :actions="[{ label: 'กลับไปหน้ารายการ', to: '/locations', color: 'error', variant: 'outline' }]"
     />
 
-    <div v-else-if="data" class="mx-auto flex w-full max-w-5xl flex-col gap-4">
-      <UTabs v-model="tab" :items="tabs" :content="false" variant="link" class="w-full" />
+    <template v-else-if="data">
+      <!-- สรุปสั้น -->
+      <div class="flex flex-wrap items-center gap-3 rounded-xl border border-default bg-elevated/30 p-3">
+        <div class="size-16 shrink-0 overflow-hidden rounded-lg bg-elevated">
+          <img
+            v-if="data.coverThumbnailUrl"
+            :src="data.coverThumbnailUrl"
+            :alt="data.name ?? ''"
+            class="size-full object-cover"
+          />
+          <div v-else class="flex size-full items-center justify-center text-dimmed">
+            <UIcon name="i-lucide-image" class="size-6" />
+          </div>
+        </div>
+
+        <div class="min-w-0 flex-1">
+          <p class="truncate font-semibold text-highlighted">{{ data.name }}</p>
+          <p class="truncate text-sm text-muted">
+            {{ [data.addr, data.locFullDesc].filter(Boolean).join(' · ') || 'ยังไม่ระบุที่ตั้ง' }}
+          </p>
+        </div>
+
+        <div class="flex flex-wrap gap-1.5">
+          <UBadge
+            :icon="pinned ? 'i-lucide-map-pin' : 'i-lucide-map-pin-off'"
+            :label="pinned ? 'ปักหมุดแล้ว' : 'ยังไม่ได้ปักหมุด'"
+            :color="pinned ? 'success' : 'warning'"
+            variant="subtle"
+          />
+          <UBadge
+            icon="i-lucide-images"
+            :label="data.photoCount ? `${data.photoCount} รูป` : 'ยังไม่มีรูป'"
+            :color="data.photoCount ? 'success' : 'warning'"
+            variant="subtle"
+          />
+        </div>
+      </div>
 
       <InspectionLocationForm
-        v-show="tab === 'form'"
+        ref="formRef"
         :model="data"
         :server-errors="serverErrors"
         :busy="saving"
         @submit="onSubmit"
         @cancel="navigateTo('/locations')"
       />
-
-      <UPageCard
-        v-show="tab === 'photos'"
-        title="รูปภาพสถานตรวจสภาพรถ"
-        description="รูปภาพเข้าถึงได้เฉพาะผู้ที่เข้าสู่ระบบแล้ว ไม่ได้เปิดเป็นไฟล์สาธารณะ"
-        variant="subtle"
-      >
-        <FileUploader v-if="data.ref" :ref-code="data.ref" />
-
-        <UAlert
-          v-else
-          color="error"
-          variant="subtle"
-          icon="i-lucide-circle-x"
-          title="ข้อมูลนี้ไม่มีรหัสอ้างอิงไฟล์ (ref) จึงยังเพิ่มรูปไม่ได้"
-          description="กรุณาบันทึกข้อมูลอีกครั้ง"
-        />
-      </UPageCard>
-    </div>
+    </template>
   </AppPage>
 </template>

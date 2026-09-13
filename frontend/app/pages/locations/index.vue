@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { InspectionLocationWithRelations } from '#shared/schemas/inspection-location'
 import { PERMISSIONS } from '#shared/rbac'
+import { hasUsableCoords } from '#shared/coords'
 
 /**
  * M-6 — รายการสถานตรวจสภาพรถที่เจ้าหน้าที่บันทึกเอง
@@ -15,14 +16,28 @@ const { csrf } = useCsrf()
 
 const list = useListQuery<
   InspectionLocationWithRelations,
-  { name: string; lic_no: string; loc_code: string; type_check: string }
+  { name: string; lic_no: string; loc_code: string; type_check: string; missing: string }
 >({
   endpoint: '/api/inspection-locations',
-  defaultFilters: { name: '', lic_no: '', loc_code: '', type_check: '' },
+  defaultFilters: { name: '', lic_no: '', loc_code: '', type_check: '', missing: '' },
   defaultSort: 'name',
 })
 
+/** ตัวกรองด่วน — ช่วยตามเก็บข้อมูลที่ยังไม่ครบ */
+const quickFilters = [
+  { value: '', label: 'ทั้งหมด', icon: 'i-lucide-list' },
+  { value: 'coords', label: 'ยังไม่ได้ปักหมุด', icon: 'i-lucide-map-pin-off' },
+  { value: 'photos', label: 'ยังไม่มีรูป', icon: 'i-lucide-image-off' },
+] as const
+
+function setQuickFilter(value: string) {
+  if (list.filters.missing === value) return
+  list.filters.missing = value
+  list.search()
+}
+
 const columns: DataTableColumn<InspectionLocationWithRelations>[] = [
+  { key: 'cover', label: 'รูป', cellClass: 'w-16', image: (row) => row.coverThumbnailUrl ?? null },
   { key: 'name', label: 'ชื่อสถานตรวจสภาพรถ', sortable: true, cellClass: 'font-medium text-highlighted' },
   {
     key: 'locFullDesc',
@@ -40,13 +55,14 @@ const columns: DataTableColumn<InspectionLocationWithRelations>[] = [
     cellClass: 'whitespace-nowrap tabular-nums text-muted',
     format: (row) => `${row.lat}, ${row.lng}`,
     badge: (row) =>
-      row.lat !== null && row.lng !== null ? null : { label: 'ยังไม่มีพิกัด', color: 'warning' },
+      hasUsableCoords(row.lat, row.lng) ? null : { label: 'ยังไม่ได้ปักหมุด', color: 'warning' },
   },
   {
     key: 'photoCount',
     label: 'รูปภาพ',
     cellClass: 'text-right tabular-nums w-20',
     format: (row) => `${row.photoCount}`,
+    badge: (row) => (row.photoCount > 0 ? null : { label: 'ไม่มีรูป', color: 'warning' }),
   },
 ]
 
@@ -120,6 +136,20 @@ onMounted(() => list.load())
       </UFormField>
     </FilterBar>
 
+    <div class="flex flex-wrap gap-2" role="group" aria-label="ตัวกรองด่วน">
+      <UButton
+        v-for="chip in quickFilters"
+        :key="chip.value"
+        :icon="chip.icon"
+        :label="chip.label"
+        size="sm"
+        :color="list.filters.missing === chip.value ? 'primary' : 'neutral'"
+        :variant="list.filters.missing === chip.value ? 'soft' : 'outline'"
+        :aria-pressed="list.filters.missing === chip.value"
+        @click="setQuickFilter(chip.value)"
+      />
+    </div>
+
     <UAlert
       v-if="list.loadError.value"
       color="error"
@@ -138,6 +168,7 @@ onMounted(() => list.load())
       :per-page="list.perPage.value"
       :pending="list.pending.value"
       :removable="canDelete"
+      row-clickable
       @sort-change="list.toggleSort"
       @page-change="list.goToPage"
       @edit="navigateTo(`/locations/${$event.id}`)"

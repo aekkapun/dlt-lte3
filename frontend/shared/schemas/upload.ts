@@ -70,3 +70,14 @@ export const MAX_UPLOAD_FILES = 20
 
 /** ความกว้างของภาพย่อ — ค่าเดียวกับ `$image->resize(250)` ของระบบเดิม */
 export const THUMBNAIL_WIDTH = 250
+
+/**
+ * รูปที่เบราว์เซอร์ทั่วไปแสดงได้ — ใช้กับแผนที่สาธารณะ
+ * HEIC/HEIF แสดงได้เฉพาะ Safari และภาพย่อสร้างไม่ได้บนเซิร์ฟเวอร์นี้ จึงไม่แสดง
+ */
+export const PUBLIC_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'jfif', 'png', 'gif', 'webp'] as const
+
+export function isPublicImageFile(fileName: string): boolean {
+  const ext = fileName.split('.').pop()?.toLowerCase() ?? ''
+  return (PUBLIC_IMAGE_EXTENSIONS as readonly string[]).includes(ext)
+}

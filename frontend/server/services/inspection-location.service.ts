@@ -1,3 +1,5 @@
+import { LEGACY_DEFAULT_COORDS } from '#shared/coords'
+import type { UploadSummary } from './upload.service'
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise'
 import {
   INSPECTION_LOCATION_LIKE_FILTERS,
@@ -161,6 +163,17 @@ export async function listInspectionLocations(
 
   const where = builder.build()
 
+  // ตัวกรองลัด — เงื่อนไขคงที่ ไม่มีค่าจากผู้ใช้ปนใน SQL (enum ตรวจแล้วที่ schema)
+  const quick =
+    params.missing === 'coords'
+      ? `(l.\`lat\` IS NULL OR l.\`lng\` IS NULL OR l.\`lat\` = 0 OR l.\`lng\` = 0
+          OR (ABS(l.\`lat\` - ${LEGACY_DEFAULT_COORDS.lat}) < 0.000001 AND ABS(l.\`lng\` - ${LEGACY_DEFAULT_COORDS.lng}) < 0.000001))`
+      : params.missing === 'photos'
+        ? `(l.\`ref\` IS NULL OR NOT EXISTS (SELECT 1 FROM \`uploads\` u WHERE u.\`ref\` = l.\`ref\`))`
+        : null
+
+  if (quick) where.sql = where.sql ? `${where.sql} AND ${quick}` : `WHERE ${quick}`
+
   // ต้อง JOIN tabt_location ตั้งแต่ตอนนับด้วย เพราะเงื่อนไขขอบเขตสำนักงานอยู่ในตารางนั้น
   const countRows = await query<CountRow>(
     `SELECT COUNT(*) AS total
@@ -193,7 +206,7 @@ export async function listInspectionLocations(
   )
 
   const refs = rows.map((r) => r.ref).filter((r): r is string => !!r)
-  const photoCounts = await countUploadsByRefs(refs)
+  const photoSummary = await summarizeUploadsByRefs(refs)
 
   return {
     items: rows.map((row) => ({
@@ -201,7 +214,8 @@ export async function listInspectionLocations(
       locFullDesc: row.loc_full_desc,
       typeCheckDesc: row.type_check_desc,
       openTimeDesc: row.open_time_desc,
-      photoCount: row.ref ? (photoCounts.get(row.ref) ?? 0) : 0,
+      photoCount: row.ref ? (photoSummary.get(row.ref)?.count ?? 0) : 0,
+      coverThumbnailUrl: row.ref ? (photoSummary.get(row.ref)?.coverThumbnailUrl ?? null) : null,
     })),
     meta: {
       page: params.page,
@@ -236,14 +250,15 @@ export async function findInspectionLocation(
 
   if (!row) return null
 
-  const photoCounts = row.ref ? await countUploadsByRefs([row.ref]) : new Map<string, number>()
+  const photoSummary = row.ref ? await summarizeUploadsByRefs([row.ref]) : new Map<string, UploadSummary>()
 
   return {
     ...toModel(row),
     locFullDesc: row.loc_full_desc,
     typeCheckDesc: row.type_check_desc,
     openTimeDesc: row.open_time_desc,
-    photoCount: row.ref ? (photoCounts.get(row.ref) ?? 0) : 0,
+    photoCount: row.ref ? (photoSummary.get(row.ref)?.count ?? 0) : 0,
+    coverThumbnailUrl: row.ref ? (photoSummary.get(row.ref)?.coverThumbnailUrl ?? null) : null,
   }
 }
 

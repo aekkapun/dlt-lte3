@@ -27,6 +27,8 @@ const props = withDefaults(
     removable?: boolean
     editLabel?: string
     emptyText?: string
+    /** คลิกที่แถวเพื่อเปิดแก้ไข (emit `edit`) */
+    rowClickable?: boolean
   }>(),
   {
     sort: '',
@@ -36,6 +38,7 @@ const props = withDefaults(
     removable: true,
     editLabel: 'แก้ไข',
     emptyText: 'ไม่พบข้อมูล',
+    rowClickable: false,
   },
 )
 
@@ -53,6 +56,14 @@ const UButton = resolveComponent('UButton')
 const UCheckbox = resolveComponent('UCheckbox')
 const UBadge = resolveComponent('UBadge')
 const UTooltip = resolveComponent('UTooltip')
+const UIcon = resolveComponent('UIcon')
+
+/** คลิกแถว — ไม่นับการคลิกบนปุ่ม ลิงก์ หรือช่องเลือก */
+function onRowSelect(e: Event, row: { original: T }) {
+  const target = e.target as HTMLElement | null
+  if (target?.closest('button, a, input, label, [role="checkbox"]')) return
+  emit('edit', row.original)
+}
 
 const allVisibleSelected = computed(
   () => props.rows.length > 0 && props.rows.every((r) => selected.value.includes(r.id)),
@@ -160,6 +171,16 @@ const tableColumns = computed<TableColumn<T>[]>(() => {
         })
       },
       cell: ({ row }) => {
+        if (column.image) {
+          const src = column.image(row.original)
+          return h(
+            'div',
+            { class: 'size-12 overflow-hidden rounded-md bg-elevated flex items-center justify-center' },
+            src
+              ? h('img', { src, alt: '', loading: 'lazy', class: 'size-full object-cover' })
+              : h(UIcon, { name: 'i-lucide-image', class: 'size-5 text-dimmed' }),
+          )
+        }
         const badge = column.badge?.(row.original)
         if (badge) {
           return h(UBadge, { color: badge.color, variant: 'subtle' }, () => badge.label)
@@ -205,12 +226,14 @@ const lastRow = computed(() => Math.min(props.page * props.perPage, props.totalC
       :loading="pending"
       :empty="pending ? 'กำลังโหลดข้อมูล…' : emptyText"
       class="shrink-0"
+      :on-select="rowClickable ? onRowSelect : undefined"
       :ui="{
         base: 'min-w-full border-separate border-spacing-0',
         thead: '[&>tr]:bg-elevated/50 [&>tr]:after:content-none',
         tbody: '[&>tr]:last:[&>td]:border-b-0',
         th: 'py-2 first:rounded-l-lg last:rounded-r-lg border-y border-default first:border-l last:border-r text-highlighted',
         td: 'border-b border-default whitespace-normal min-w-24 first:min-w-0',
+        tr: rowClickable ? 'cursor-pointer hover:bg-elevated/40 transition-colors' : '',
         separator: 'h-0',
       }"
     />

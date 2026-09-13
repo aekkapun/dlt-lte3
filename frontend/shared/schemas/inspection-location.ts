@@ -140,6 +140,8 @@ export const inspectionLocationFilterSchema = z.object({
   lat: z.string().trim().optional(),
   lng: z.string().trim().optional(),
   ...likeShape,
+  /** ตัวกรองลัด — `coords` ยังไม่มีพิกัดที่ใช้ได้ · `photos` ยังไม่มีรูป */
+  missing: z.enum(['coords', 'photos']).optional().catch(undefined),
 })
 
 export const inspectionLocationListQuerySchema = paginationQuerySchema.merge(
@@ -156,4 +158,5 @@ export interface InspectionLocationWithRelations extends InspectionLocation {
   typeCheckDesc: string | null
   openTimeDesc: string | null
   photoCount: number
+  coverThumbnailUrl: string | null
 }

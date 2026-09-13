@@ -76,7 +76,23 @@ export const inspectionMapPointSchema = z.object({
   tel: z.string().nullable(),
   type_check: z.string().nullable(),
   province: z.string().nullable(),
+  /** วัน-เวลาทำการ (ข้อความจากข้อมูลนำเข้า) */
+  open_time: z.string().nullable(),
 })
+
+/** รูปของสถานตรวจสภาพรถที่แสดงบนแผนที่สาธารณะ */
+export interface InspectionPublicPhoto {
+  id: number
+  thumbnailUrl: string
+  url: string
+}
+
+export interface InspectionPhotosResponse {
+  photos: InspectionPublicPhoto[]
+  /** id ของข้อมูลที่เจ้าหน้าที่บันทึก — ใช้ลิงก์ไปหน้าแก้ไขสำหรับผู้มีสิทธิ์ */
+  locationId: number | null
+  match: 'name' | null
+}
 
 /** query ของหน้าแผนที่ */
 export const inspectionMapQuerySchema = z.object({

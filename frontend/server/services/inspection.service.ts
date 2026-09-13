@@ -5,8 +5,11 @@ import {
   type InspectionListQuery,
   type InspectionMapPoint,
   type InspectionMapQuery,
+  type InspectionPhotosResponse,
 } from '#shared/schemas/inspection'
 import type { Paginated } from '#shared/schemas/pagination'
+import { MATCH_RADIUS_METERS, pickPhotoMatch } from '#shared/photo-match'
+import { isPublicImageFile } from '#shared/schemas/upload'
 import {
   buildProvinceOptions,
   provinceCondition,
@@ -65,6 +68,7 @@ interface InspectionRow extends RowDataPacket {
   tel: string | null
   type_check: string | null
   permit_name: string | null
+  open_time?: string | null
 }
 
 interface CountRow extends RowDataPacket {
@@ -204,7 +208,7 @@ export async function listMapPoints(filter: InspectionMapQuery): Promise<Inspect
 
   const rows = await query<InspectionRow>(
     `SELECT \`id\`, \`name\`, \`lat\`, \`lng\`, \`addr\`, \`tambon\`, \`amphur\`,
-            \`province\`, \`province_ab\`, \`tel\`, \`type_check\`
+            \`province\`, \`province_ab\`, \`tel\`, \`type_check\`, \`open_time\`
        FROM \`${TABLE}\`
       WHERE ${conditions.join(' AND ')}
       ORDER BY \`province_ab\` ASC, \`name\` ASC`,
@@ -231,6 +235,7 @@ export async function listMapPoints(filter: InspectionMapQuery): Promise<Inspect
         tel: row.tel,
         type_check: row.type_check,
         province: row.province || (row.province_ab ? provinceLabel(row.province_ab) : null),
+        open_time: row.open_time ?? null,
       } satisfies InspectionMapPoint
     })
     .filter((point): point is InspectionMapPoint => point !== null)
@@ -328,4 +333,93 @@ export async function getInspectionStats(): Promise<{
     provinces: Number(row?.provinces ?? 0),
     withoutProvince: Number(row?.without_province ?? 0),
   }
+}
+
+/** จำนวนรูปสูงสุดที่แสดงในหน้าต่างรายละเอียดของแผนที่ */
+const MAX_PUBLIC_PHOTOS = 12
+
+/**
+ * รูปของจุดบนแผนที่ — จับคู่กับข้อมูลที่เจ้าหน้าที่บันทึกด้วยพิกัดและชื่อ (ดู `shared/photo-match.ts`)
+ * คืนรายการว่างเมื่อไม่มั่นใจว่าตรงร้าน
+ */
+export async function findInspectionPhotos(id: number): Promise<InspectionPhotosResponse> {
+  const empty: InspectionPhotosResponse = { photos: [], locationId: null, match: null }
+
+  interface PointRow extends RowDataPacket {
+    name: string | null
+    lat: string | number | null
+    lng: string | number | null
+  }
+
+  const points = await query<PointRow>(
+    `SELECT \`name\`, \`lat\`, \`lng\` FROM \`${TABLE}\` WHERE \`id\` = ? LIMIT 1`,
+    [id],
+  )
+
+  const point = points[0]
+  const lat = point ? toNumberOrNull(point.lat) : null
+  const lng = point ? toNumberOrNull(point.lng) : null
+
+  if (!point || lat === null || lng === null || lat === 0 || lng === 0) return empty
+
+  interface CandidateRow extends RowDataPacket {
+    id: number
+    name: string | null
+    lat: string | number
+    lng: string | number
+    ref: string
+    photo_count: number
+  }
+
+  // กรอบสี่เหลี่ยมคร่าว ๆ ก่อน แล้วค่อยคำนวณระยะจริงใน pickPhotoMatch
+  const dLat = MATCH_RADIUS_METERS / 111_000
+  const dLng = MATCH_RADIUS_METERS / (111_000 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)))
+
+  const rows = await query<CandidateRow>(
+    `SELECT l.\`id\`, l.\`name\`, l.\`lat\`, l.\`lng\`, l.\`ref\`, COUNT(u.\`upload_id\`) AS photo_count
+       FROM \`inspection_location\` l
+       JOIN \`uploads\` u ON u.\`ref\` = l.\`ref\`
+      WHERE l.\`lat\` BETWEEN ? AND ? AND l.\`lng\` BETWEEN ? AND ?
+      GROUP BY l.\`id\`, l.\`name\`, l.\`lat\`, l.\`lng\`, l.\`ref\`
+      LIMIT 50`,
+    [lat - dLat, lat + dLat, lng - dLng, lng + dLng],
+  )
+
+  const match = pickPhotoMatch(
+    { name: point.name, lat, lng },
+    rows.map((row) => ({
+      id: Number(row.id),
+      name: row.name,
+      lat: Number(row.lat),
+      lng: Number(row.lng),
+      photoCount: Number(row.photo_count),
+    })),
+  )
+
+  if (!match) return empty
+
+  const ref = rows.find((row) => Number(row.id) === match.candidate.id)!.ref
+
+  interface UploadRow extends RowDataPacket {
+    upload_id: number
+    real_filename: string
+  }
+
+  const uploads = await query<UploadRow>(
+    `SELECT \`upload_id\`, \`real_filename\` FROM \`uploads\`
+      WHERE \`ref\` = ? ORDER BY \`upload_id\` ASC LIMIT ${MAX_PUBLIC_PHOTOS * 2}`,
+    [ref],
+  )
+
+  const photos = uploads
+    // PDF หรือไฟล์ที่ไม่ใช่รูปไม่แสดงบนแผนที่
+    .filter((u) => isPublicImageFile(u.real_filename))
+    .slice(0, MAX_PUBLIC_PHOTOS)
+    .map((u) => ({
+      id: Number(u.upload_id),
+      thumbnailUrl: `/api/public/photos/${u.upload_id}?size=thumb`,
+      url: `/api/public/photos/${u.upload_id}`,
+    }))
+
+  return { photos, locationId: match.candidate.id, match: match.reason }
 }

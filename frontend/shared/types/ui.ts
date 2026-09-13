@@ -23,6 +23,8 @@ export interface DataTableColumn<Row> {
   format?: (row: Row) => string
   /** แสดงค่าเป็นป้าย (UBadge) แทนข้อความธรรมดา — คืน null เพื่อแสดงข้อความจาก `format` แทน */
   badge?: (row: Row) => { label: string; color: DataTableBadgeColor } | null
+  /** แสดงรูปย่อ (URL) แทนข้อความ — คืน null เพื่อแสดงช่องว่างพร้อมไอคอน */
+  image?: (row: Row) => string | null
 }
 
 export type DataTableBadgeColor =
@@ -40,4 +42,11 @@ export interface RankedBarItem {
   value: number
   /** ข้อความเสริมที่แสดงเมื่อชี้เมาส์ */
   title?: string
+}
+
+/** รูปหนึ่งรูปของ `<PhotoLightbox>` */
+export interface LightboxPhoto {
+  url: string
+  thumbnailUrl: string
+  caption?: string
 }

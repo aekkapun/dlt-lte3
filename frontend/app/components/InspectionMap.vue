@@ -10,8 +10,8 @@ import type { InspectionMapPoint } from '#shared/schemas/inspection'
  *
  * ความต่างที่สำคัญจากระบบเดิม:
  *  - ใช้ Leaflet + NOSTRA basemap ของกรม แทน Google Maps — ไม่มี API key ฝั่ง client
- *  - เนื้อหาใน popup สร้างด้วย DOM API และ `textContent`
- *    ไม่ใช่การต่อ string เป็น HTML → ไม่มีทางเกิด XSS ได้เลย (แก้ Phase 0 SEC-5 ที่ต้นเหตุ)
+ *  - คลิกหมุดแล้วส่ง `select` ให้หน้าแม่เปิดหน้าต่างรายละเอียด (Vue component)
+ *    ไม่ต่อ string เป็น HTML ใน popup → ไม่มีทางเกิด XSS ได้เลย (แก้ Phase 0 SEC-5 ที่ต้นเหตุ)
  *  - แสดงหมุดเฉพาะจุดที่อยู่ในกรอบแผนที่ปัจจุบัน สูงสุด `maxMarkers` จุด
  *    ของเดิมสร้าง marker ทุกแถวพร้อมกันตั้งแต่ฝั่ง server (~4,000 จุด) ทำให้หน้าค้าง
  */
@@ -22,12 +22,17 @@ const props = withDefaults(
     height?: string
     /** จำนวนหมุดสูงสุดที่วาดพร้อมกัน */
     maxMarkers?: number
+    /** id ของจุดที่เลือกอยู่ — เน้นหมุดให้เห็นชัด */
+    selectedId?: number | null
   }>(),
   {
     height: '640px',
     maxMarkers: 500,
+    selectedId: null,
   },
 )
+
+const emit = defineEmits<{ select: [point: InspectionMapPoint] }>()
 
 /** ศูนย์กลางเริ่มต้น — ค่าเดียวกับระบบเดิม (views/inspection/all-map.php:22) */
 const DEFAULT_CENTER: [number, number] = [14.1868722, 100.8088285]
@@ -50,44 +55,8 @@ let renderer: Leaflet.Canvas | null = null
 /** หมุดที่วาดอยู่ — เก็บตามวัตถุของจุด เพื่อไม่ต้องลบแล้ววาดใหม่ทุกครั้งที่เลื่อนแผนที่ */
 const drawn = new Map<InspectionMapPoint, Leaflet.CircleMarker>()
 
-/** สร้างเนื้อหา popup ด้วย DOM — ไม่มีการต่อ HTML จากข้อมูลผู้ใช้ */
-function buildInfoContent(point: InspectionMapPoint): HTMLElement {
-  const root = document.createElement('div')
-  root.className = 'max-w-xs space-y-1'
-
-  const title = document.createElement('h3')
-  title.className = 'font-semibold text-base'
-  title.textContent = point.name ?? '(ไม่ระบุชื่อ)'
-  root.appendChild(title)
-
-  const rows: Array<[string, string | null]> = [
-    ['ที่อยู่', point.address || null],
-    ['ประเภทที่ตรวจ', point.type_check],
-    ['โทร', point.tel],
-  ]
-
-  for (const [label, value] of rows) {
-    if (!value) continue
-    const p = document.createElement('p')
-    p.className = 'm-0'
-    const strong = document.createElement('strong')
-    strong.textContent = `${label}: `
-    p.appendChild(strong)
-    p.appendChild(document.createTextNode(value))
-    root.appendChild(p)
-  }
-
-  // ลิงก์นำทางยังชี้ไป Google Maps เพราะ GIS Center ไม่มีบริการนำทาง
-  const link = document.createElement('a')
-  link.href = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${point.lat},${point.lng}`)}`
-  link.target = '_blank'
-  link.rel = 'noopener noreferrer'
-  link.className = 'inline-block mt-2 font-semibold text-(--ui-primary) underline'
-  link.textContent = 'นำทางไปยังสถานที่นี้'
-  root.appendChild(link)
-
-  return root
-}
+const NORMAL_STYLE = { radius: 7, color: '#ffffff', weight: 2, fillColor: '#6d28d9' }
+const SELECTED_STYLE = { radius: 11, color: '#ffffff', weight: 3, fillColor: '#ed1c24' }
 
 function createMarker(point: InspectionMapPoint): Leaflet.CircleMarker {
   const marker = L!.circleMarker([point.lat, point.lng], {
@@ -100,7 +69,8 @@ function createMarker(point: InspectionMapPoint): Leaflet.CircleMarker {
   })
 
   marker.bindTooltip(point.name ?? '', { direction: 'top', offset: [0, -6] })
-  marker.bindPopup(() => buildInfoContent(point), { maxWidth: 320 })
+  marker.on('click', () => emit('select', point))
+  if (point.id === props.selectedId) marker.setStyle(SELECTED_STYLE)
 
   return marker
 }
@@ -117,8 +87,8 @@ function renderVisibleMarkers() {
   visibleCount.value = shown.size
 
   for (const [point, marker] of drawn) {
-    // หมุดที่เปิด popup อยู่ต้องคงไว้ ไม่งั้น popup จะปิดเองตอนแผนที่เลื่อนตาม autoPan
-    if (!shown.has(point) && !marker.isPopupOpen()) {
+    // หมุดที่เลือกอยู่ต้องคงไว้เสมอ
+    if (!shown.has(point) && point.id !== props.selectedId) {
       markerLayer.removeLayer(marker)
       drawn.delete(point)
     }
@@ -202,6 +172,20 @@ watch(
     clearMarkers()
     fitToPoints()
     renderVisibleMarkers()
+  },
+)
+
+watch(
+  () => props.selectedId,
+  (id, previous) => {
+    for (const [point, marker] of drawn) {
+      if (point.id === id) {
+        marker.setStyle(SELECTED_STYLE)
+        marker.bringToFront()
+      } else if (point.id === previous) {
+        marker.setStyle(NORMAL_STYLE)
+      }
+    }
   },
 )
 
