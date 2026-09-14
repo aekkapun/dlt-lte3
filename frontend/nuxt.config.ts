@@ -52,7 +52,9 @@ export default defineNuxtConfig({
     https: process.env.NODE_ENV === 'production',
     // `__Host-` บังคับ cookie ที่มี Secure — เบราว์เซอร์ทิ้ง cookie นี้บน http://localhost
     // ทำให้ทุกคำขอ POST/PUT/DELETE ตอนพัฒนาได้ 403 "CSRF Token Mismatch" จึงใช้เฉพาะ production
-    cookieKey: process.env.NODE_ENV === 'production' ? '__Host-csrf' : 'csrf',
+    // ตั้งชื่อเฉพาะแอป: tss.dlt.go.th มีแอป Nuxt อื่นที่ root ถ้าใช้ชื่อ __Host-csrf เหมือนกัน cookie จะเขียนทับกันแล้วได้ 403
+    // (__Host- บังคับ Path=/ จึงแยกด้วย path ไม่ได้ ต้องแยกด้วยชื่อ)
+    cookieKey: process.env.NODE_ENV === 'production' ? '__Host-qtb-map-csrf' : 'qtb-map-csrf',
     cookie: {
       path: '/',
       httpOnly: true,

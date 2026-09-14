@@ -53,7 +53,8 @@ export function useAppSession(event: H3Event) {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      path: '/',
+      // จำกัดไว้ใต้ base path (เช่น /qtb-map) ไม่ส่งไปให้แอปอื่นบนโดเมนเดียวกัน
+      path: appCookiePath(),
     },
   })
 }

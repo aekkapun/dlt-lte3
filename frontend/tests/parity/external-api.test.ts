@@ -136,6 +136,20 @@ describe('toPublicInspection', () => {
     expect(toNearbyInspection(row, photos).photos).toHaveLength(1)
     expect(toPublicPhotos(undefined, 'https://x')).toEqual([])
   })
+
+  it('deploy ใต้ path ย่อย: path ของรูปมี base path แล้ว ไม่ต่อซ้ำไม่ว่า NUXT_SITE_URL จะมี path หรือไม่', () => {
+    const input = [{ id: 1, thumbnailUrl: '/qtb-map/api/public/photos/1?size=thumb', url: '/qtb-map/api/public/photos/1' }]
+    const expected = [
+      {
+        id: 1,
+        thumbnail_url: 'https://tss.dlt.go.th/qtb-map/api/public/photos/1?size=thumb',
+        url: 'https://tss.dlt.go.th/qtb-map/api/public/photos/1',
+      },
+    ]
+    expect(toPublicPhotos(input, 'https://tss.dlt.go.th')).toEqual(expected)
+    expect(toPublicPhotos(input, 'https://tss.dlt.go.th/qtb-map')).toEqual(expected)
+    expect(toPublicPhotos(input, 'https://tss.dlt.go.th/qtb-map/')).toEqual(expected)
+  })
 })
 
 describe('API key', () => {

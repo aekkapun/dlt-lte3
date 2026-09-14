@@ -1,3 +1,4 @@
+import { joinURL } from 'ufo'
 import { ALLOWED_IMAGE_EXTENSIONS, MAX_UPLOAD_BYTES, type Upload } from '#shared/schemas/upload'
 
 /**
@@ -112,6 +113,7 @@ export async function compressImage(file: File): Promise<File> {
 }
 
 function uploadOne(
+  endpoint: string,
   ref: string,
   file: File,
   csrf: { headerName: string; token: string | null | undefined },
@@ -123,7 +125,7 @@ function uploadOne(
     form.append('files', file, file.name)
 
     const xhr = new XMLHttpRequest()
-    xhr.open('POST', '/api/uploads')
+    xhr.open('POST', endpoint)
     xhr.responseType = 'json'
     if (csrf.token) xhr.setRequestHeader(csrf.headerName, csrf.token)
 
@@ -147,6 +149,8 @@ function uploadOne(
 
 export function usePhotoUpload() {
   const { csrf, headerName } = useCsrf()
+  // XHR ไม่ผ่าน $fetch ของ Nuxt จึงต้องต่อ base path (เช่น /qtb-map/) เอง
+  const endpoint = joinURL(useRuntimeConfig().app.baseURL || '/', '/api/uploads')
 
   /**
    * อัปโหลดรายการ task ทั้งหมดของ ref — แก้ไข task ในที่ (ต้องส่ง reactive array มา)
@@ -173,7 +177,7 @@ export function usePhotoUpload() {
           }
 
           task.status = 'uploading'
-          const upload = await uploadOne(ref, file, { headerName, token: csrf }, (fraction) => {
+          const upload = await uploadOne(endpoint, ref, file, { headerName, token: csrf }, (fraction) => {
             task.progress = Math.round(fraction * 100)
           })
 

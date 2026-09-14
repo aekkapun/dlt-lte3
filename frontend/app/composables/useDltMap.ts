@@ -1,3 +1,4 @@
+import { joinURL } from 'ufo'
 import type * as Leaflet from 'leaflet'
 import {
   GIS_ATTRIBUTION,
@@ -24,6 +25,9 @@ export type LeafletModule = typeof Leaflet
 let leafletPromise: Promise<LeafletModule> | null = null
 
 export function useDltMap() {
+  // tile ถูกโหลดโดย Leaflet โดยตรง ไม่ผ่าน $fetch — ต้องต่อ base path (เช่น /qtb-map/) เอง
+  const tileUrl = joinURL(useRuntimeConfig().app.baseURL || '/', GIS_TILE_URL)
+
   function loadLeaflet(): Promise<LeafletModule> {
     if (import.meta.server) {
       return Promise.reject(new Error('Leaflet ใช้ได้เฉพาะฝั่ง client'))
@@ -41,7 +45,7 @@ export function useDltMap() {
    * `onError` ถูกเรียกเมื่อโหลด tile ไม่สำเร็จ (เช่น ยังไม่ได้ตั้ง token หรือ GIS Center ล่ม)
    */
   function createBasemap(L: LeafletModule, onError?: () => void): Leaflet.TileLayer {
-    const layer = L.tileLayer(GIS_TILE_URL, {
+    const layer = L.tileLayer(tileUrl, {
       maxNativeZoom: GIS_MAX_NATIVE_ZOOM,
       maxZoom: GIS_MAX_ZOOM,
       minZoom: 5,

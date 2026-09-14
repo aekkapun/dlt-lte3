@@ -31,8 +31,8 @@ function toModel(row: UploadRow): Upload {
     file_name: row.file_name,
     real_filename: row.real_filename,
     create_date: row.create_date,
-    url: `/api/files/photo/${row.ref}/${row.real_filename}`,
-    thumbnailUrl: `/api/files/photo/${row.ref}/thumbnail/${row.real_filename}`,
+    url: appPath(`/api/files/photo/${row.ref}/${row.real_filename}`),
+    thumbnailUrl: appPath(`/api/files/photo/${row.ref}/thumbnail/${row.real_filename}`),
   }
 }
 
@@ -83,7 +83,7 @@ export async function summarizeUploadsByRefs(refs: string[]): Promise<Map<string
   for (const row of rows) {
     result.set(row.ref, {
       count: Number(row.total),
-      coverThumbnailUrl: row.cover ? `/api/files/photo/${row.ref}/thumbnail/${row.cover}` : null,
+      coverThumbnailUrl: row.cover ? appPath(`/api/files/photo/${row.ref}/thumbnail/${row.cover}`) : null,
     })
   }
 
@@ -178,8 +178,8 @@ export async function saveUpload(
       file_name: displayName || realFileName,
       real_filename: realFileName,
       create_date: new Date().toISOString(),
-      url: `/api/files/photo/${ref}/${realFileName}`,
-      thumbnailUrl: `/api/files/photo/${ref}/thumbnail/${realFileName}`,
+      url: appPath(`/api/files/photo/${ref}/${realFileName}`),
+      thumbnailUrl: appPath(`/api/files/photo/${ref}/thumbnail/${realFileName}`),
     }
   } catch (err) {
     // ไฟล์ถูกเขียนไปแล้วแต่ขั้นตอนถัดไปล้มเหลว — เก็บกวาดไม่ให้เหลือไฟล์กำพร้า

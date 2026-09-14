@@ -68,7 +68,10 @@ export function requireApiClient(event: H3Event): string {
   return client
 }
 
-/** URL เต็มของระบบนี้ — ใช้สร้างลิงก์รูปให้ระบบภายนอก */
+/**
+ * origin ของระบบนี้ — ใช้สร้างลิงก์รูปให้ระบบภายนอก
+ * path ของรูปมี base path อยู่แล้ว (appPath) จึงใช้เฉพาะ origin ดู toPublicPhotos
+ */
 export function publicBaseUrl(event: H3Event): string {
   const configured = String(useRuntimeConfig(event).siteUrl ?? '').trim()
   if (configured) return configured.replace(/\/+$/, '')

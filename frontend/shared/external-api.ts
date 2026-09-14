@@ -122,16 +122,22 @@ export interface NearbyInspection extends PublicInspectionDetail {
   distance_km: number
 }
 
-/** แปลง path ของรูปเป็น URL เต็มสำหรับระบบภายนอก */
+/**
+ * แปลง path ของรูปเป็น URL เต็มสำหรับระบบภายนอก
+ *
+ * path ที่ได้จาก service รวม base path ของแอปแล้ว (เช่น `/qtb-map/api/public/photos/1`)
+ * จึงใช้เฉพาะ origin ของ `baseUrl` — ตั้ง NUXT_SITE_URL เป็น `https://tss.dlt.go.th`
+ * หรือ `https://tss.dlt.go.th/qtb-map` ก็ได้ผลเหมือนกัน ไม่เกิด path ซ้อน
+ */
 export function toPublicPhotos(
   photos: readonly { id: number; thumbnailUrl: string; url: string }[] | undefined,
   baseUrl: string,
 ): PublicInspectionPhoto[] {
-  const base = baseUrl.replace(/\/+$/, '')
+  const absolute = (path: string) => new URL(path, baseUrl).toString()
   return (photos ?? []).map((photo) => ({
     id: photo.id,
-    thumbnail_url: `${base}${photo.thumbnailUrl}`,
-    url: `${base}${photo.url}`,
+    thumbnail_url: absolute(photo.thumbnailUrl),
+    url: absolute(photo.url),
   }))
 }
 

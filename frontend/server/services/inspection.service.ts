@@ -460,8 +460,8 @@ export async function findPhotosForPoints(
 
     list.push({
       id: Number(upload.upload_id),
-      thumbnailUrl: `/api/public/photos/${upload.upload_id}?size=thumb`,
-      url: `/api/public/photos/${upload.upload_id}`,
+      thumbnailUrl: appPath(`/api/public/photos/${upload.upload_id}?size=thumb`),
+      url: appPath(`/api/public/photos/${upload.upload_id}`),
     })
     photosByRef.set(upload.ref, list)
   }
