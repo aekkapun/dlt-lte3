@@ -61,9 +61,12 @@ export const useAuthStore = defineStore('auth', () => {
     pendingMfa.value = null
   }
 
-  /** ทุกคำขอที่เปลี่ยนสถานะต้องแนบ CSRF token — ใช้ $csrfFetch ของ nuxt-csurf */
+  /**
+   * ทุกคำขอที่เปลี่ยนสถานะต้องแนบ CSRF token — ใช้ $apiFetch (app/plugins/api-fetch.ts)
+   * ห้ามใช้ $csrfFetch ของ nuxt-csurf เพราะไม่ต่อ base path เมื่อ deploy ใต้ /qtb-map
+   */
   function csrfFetch() {
-    return useNuxtApp().$csrfFetch
+    return useNuxtApp().$apiFetch
   }
 
   /**

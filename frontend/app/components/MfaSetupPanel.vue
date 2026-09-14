@@ -29,7 +29,7 @@ async function start() {
   loading.value = true
   loadError.value = null
   try {
-    setup.value = await useNuxtApp().$csrfFetch<MfaSetupResponse>('/api/mfa/setup', { method: 'POST' })
+    setup.value = await useNuxtApp().$apiFetch<MfaSetupResponse>('/api/mfa/setup', { method: 'POST' })
   } catch (err) {
     loadError.value = readApiMessage(err, 'ไม่สามารถเริ่มตั้งค่าได้ กรุณาลองใหม่อีกครั้ง')
   } finally {
@@ -41,7 +41,7 @@ async function confirm(code: string) {
   busy.value = true
   codeError.value = null
   try {
-    const res = await useNuxtApp().$csrfFetch<{ user: AuthUser; backupCodes: string[] }>(
+    const res = await useNuxtApp().$apiFetch<{ user: AuthUser; backupCodes: string[] }>(
       '/api/mfa/enable',
       { method: 'POST', body: { code } },
     )

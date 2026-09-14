@@ -28,7 +28,7 @@ async function onDisable(code: string) {
   disableBusy.value = true
   disableError.value = null
   try {
-    await useNuxtApp().$csrfFetch('/api/mfa/disable', { method: 'POST', body: { code } })
+    await useNuxtApp().$apiFetch('/api/mfa/disable', { method: 'POST', body: { code } })
     disableOpen.value = false
     await auth.fetchUser({ force: true })
     toast.success('ปิดการยืนยันตัวตนสองขั้นตอนแล้ว')
