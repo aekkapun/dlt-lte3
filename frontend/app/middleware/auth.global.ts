@@ -19,6 +19,16 @@ import { PERMISSIONS, type Permission } from '#shared/rbac'
  */
 const PUBLIC_ROUTES = new Set(['/login', '/map'])
 
+/**
+ * กลุ่มเส้นทางสาธารณะแบบ prefix
+ * `/u/<token>` หน้าให้ ตรอ. อัปโหลดรูปผ่านลิงก์ที่เจ้าหน้าที่ส่งให้ — สิทธิ์ตรวจจาก token ฝั่ง server
+ */
+const PUBLIC_PREFIXES = ['/u/']
+
+function isPublicRoute(path: string): boolean {
+  return PUBLIC_ROUTES.has(path) || PUBLIC_PREFIXES.some((prefix) => path.startsWith(prefix))
+}
+
 /** หน้ายืนยันตัวตนขั้นที่สอง — เข้าได้เฉพาะตอนมี pending MFA */
 const MFA_ROUTES = new Set(['/mfa/verify', '/mfa/setup'])
 
@@ -54,11 +64,11 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return
   }
 
-  if (auth.pendingMfa && !PUBLIC_ROUTES.has(to.path)) {
+  if (auth.pendingMfa && !isPublicRoute(to.path)) {
     return navigateTo(mfaPage)
   }
 
-  if (PUBLIC_ROUTES.has(to.path)) {
+  if (isPublicRoute(to.path)) {
     // login แล้วไม่ต้องกลับมาหน้า login อีก — เทียบเท่า `if (!Yii::$app->user->isGuest) goHome()`
     if (to.path === '/login' && auth.isLoggedIn) return navigateTo('/')
     return

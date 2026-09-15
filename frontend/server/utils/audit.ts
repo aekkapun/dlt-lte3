@@ -26,7 +26,8 @@ export interface AuditEntry {
 export async function writeAudit(
   conn: PoolConnection,
   event: H3Event,
-  user: AuthUser,
+  /** ผู้กระทำ — ผู้ใช้ที่เข้าสู่ระบบ หรือผู้ใช้แทนสำหรับการกระทำผ่านลิงก์อัปโหลด (ดู linkActor) */
+  user: Pick<AuthUser, 'id' | 'username'>,
   entry: AuditEntry,
 ): Promise<void> {
   await execute(

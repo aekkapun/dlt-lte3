@@ -147,10 +147,15 @@ function uploadOne(
   })
 }
 
-export function usePhotoUpload() {
+export interface UsePhotoUploadOptions {
+  /** path ของ API ที่รับไฟล์ — ค่าเริ่มต้น /api/uploads (เจ้าหน้าที่) · หน้าอัปโหลดของ ตรอ. ใช้ /api/upload-links/<token>/photos */
+  endpoint?: string
+}
+
+export function usePhotoUpload(options: UsePhotoUploadOptions = {}) {
   const { csrf, headerName } = useCsrf()
   // XHR ไม่ผ่าน $fetch ของ Nuxt จึงต้องต่อ base path (เช่น /qtb-map/) เอง
-  const endpoint = joinURL(useRuntimeConfig().app.baseURL || '/', '/api/uploads')
+  const endpoint = joinURL(useRuntimeConfig().app.baseURL || '/', options.endpoint ?? '/api/uploads')
 
   /**
    * อัปโหลดรายการ task ทั้งหมดของ ref — แก้ไข task ในที่ (ต้องส่ง reactive array มา)

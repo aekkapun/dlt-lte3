@@ -214,6 +214,7 @@ migration ในโฟลเดอร์ `db/migrations/` บางไฟล์�
 USE vehicle_inspection_map;
 SHOW TABLES LIKE 'audit_log';
 SHOW TABLES LIKE 'user_mfa';
+SHOW TABLES LIKE 'location_upload_link';
 SHOW INDEX FROM vehicle_inspection WHERE Key_name = 'idx_vi_coords';
 SHOW INDEX FROM user WHERE Key_name = 'uq_user_username';
 SELECT table_name, table_collation FROM information_schema.tables WHERE table_schema = 'vehicle_inspection_map';
@@ -225,6 +226,7 @@ SELECT table_name, table_collation FROM information_schema.tables WHERE table_sc
 | ไม่มี `uq_user_username` | ยังไม่ได้รัน `2026_08_16_user_username_unique.sql` |
 | collation ยังเป็น `utf8_...` | ยังไม่ได้รัน `2026_08_16_utf8mb4.sql` |
 | ไม่มี `audit_log` หรือ `user_mfa` | รันไฟล์สร้างตารางได้เลย ไฟล์นี้รันซ้ำได้ |
+| ไม่มี `location_upload_link` | ยังไม่ได้รัน `2026_09_14_create_location_upload_link.sql` ไฟล์นี้รันซ้ำได้ ต้องมีก่อนใช้ลิงก์ให้ ตรอ. อัปโหลดรูป |
 
 ก่อนรัน unique username ให้ตรวจว่าไม่มี username ซ้ำ ผลต้องว่าง
 

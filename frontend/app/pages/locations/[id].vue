@@ -133,6 +133,8 @@ async function onSubmit(input: InspectionLocationInput) {
         </div>
       </div>
 
+      <UploadLinkCard :location-id="data.id" :location-name="data.name" />
+
       <InspectionLocationForm
         ref="formRef"
         :model="data"
