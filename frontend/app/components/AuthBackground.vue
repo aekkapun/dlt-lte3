@@ -17,7 +17,6 @@
     <div class="auth-bg__glow auth-bg__glow--red" />
     <div class="auth-bg__glow auth-bg__glow--yellow" />
     <div class="auth-bg__glow auth-bg__glow--purple" />
-    <div class="auth-bg__grid" />
 
     <!-- อนุภาคลอย -->
     <div class="auth-bg__particles">
@@ -70,7 +69,7 @@
     <svg class="auth-bg__curve" viewBox="0 0 1440 180" preserveAspectRatio="none">
       <path d="M0 80 C 360 10, 900 140, 1440 40 L1440 180 L0 180 Z" fill="#ffde17" opacity="0.9" />
       <path d="M0 100 C 380 40, 920 160, 1440 65 L1440 180 L0 180 Z" fill="#ed1c24" />
-      <path d="M0 125 C 400 70, 940 180, 1440 95 L1440 180 L0 180 Z" fill="#3b0f86" />
+      <path d="M0 125 C 400 70, 940 180, 1440 95 L1440 180 L0 180 Z" fill="#0a1628" />
     </svg>
   </div>
 </template>
@@ -83,23 +82,8 @@
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(120% 90% at 50% 0%, #7c3aed 0%, transparent 60%),
-    linear-gradient(160deg, #6d28d9 0%, #5b21b6 45%, #3b0f86 100%);
-}
-
-/* ─── Grid ─── */
-.auth-bg__grid {
-  position: absolute;
-  inset: 0;
-  background-image: repeating-conic-gradient(rgb(255 255 255 / 0.06) 0% 25%, transparent 0% 50%);
-  background-size: 32px 32px;
-  mask-image: radial-gradient(ellipse 55% 60% at 50% 45%, transparent 0%, #000 100%);
-  animation: grid-fade-in 2s ease-out both;
-}
-
-@keyframes grid-fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+    radial-gradient(120% 90% at 50% 0%, #1e3a5f 0%, transparent 60%),
+    linear-gradient(160deg, #0f1d33 0%, #0a1628 45%, #060e1a 100%);
 }
 
 /* ─── Glow (หายใจ) ─── */
@@ -135,7 +119,7 @@
   left: 50%;
   top: 15%;
   transform: translateX(-50%);
-  background: #a78bfa;
+  background: #60a5fa;
   opacity: 0.12;
   animation: glow-breathe 7s ease-in-out 2s infinite alternate;
 }
@@ -304,7 +288,7 @@
 }
 
 .pin__dot {
-  fill: #6d28d9;
+  fill: #2563eb;
 }
 
 .pin__dot--red {

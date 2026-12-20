@@ -77,7 +77,7 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
         <div class="relative">
           <BrandMark size="lg" collapsed />
           <!-- Glow รอบโลโก้ -->
-          <div class="absolute -inset-3 -z-10 rounded-full bg-primary/20 blur-xl" />
+          <div class="absolute -inset-3 -z-10 rounded-full bg-blue-500/20 blur-xl" />
         </div>
         <div>
           <h1 class="text-xl font-bold tracking-tight text-highlighted">
@@ -89,7 +89,7 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
         <div class="flex h-1 w-24 overflow-hidden rounded-full">
           <span class="flex-1 bg-dlt-yellow" />
           <span class="flex-1 bg-dltred-500" />
-          <span class="flex-1 bg-primary" />
+          <span class="flex-1 bg-blue-800" />
         </div>
       </div>
 
