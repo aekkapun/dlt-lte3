@@ -66,13 +66,30 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col items-center justify-center gap-6 p-4 pb-24">
-    <UPageCard variant="subtle" class="w-full max-w-md bg-default/95 shadow-2xl shadow-black/25 ring-white/20 backdrop-blur">
-      <div class="flex flex-col items-center gap-3 text-center">
-        <BrandMark size="lg" collapsed />
+  <div class="login-page flex min-h-dvh flex-col items-center justify-center gap-8 p-4 pb-24">
+    <!-- Card หลัก — glassmorphism + entrance animation -->
+    <UPageCard
+      variant="subtle"
+      class="login-card w-full max-w-md bg-default/80 shadow-2xl shadow-black/30 ring-1 ring-white/15 backdrop-blur-xl"
+    >
+      <!-- Header แบรนด์ — ใหญ่ขึ้น มีแถบสีด้านบน -->
+      <div class="login-header flex flex-col items-center gap-4 text-center">
+        <div class="relative">
+          <BrandMark size="lg" collapsed />
+          <!-- Glow รอบโลโก้ -->
+          <div class="absolute -inset-3 -z-10 rounded-full bg-primary/20 blur-xl" />
+        </div>
         <div>
-          <p class="text-lg font-semibold text-highlighted">ระบบแผนที่สถานตรวจสภาพรถ (ตรอ.)</p>
-          <p class="text-sm text-muted">กรมการขนส่งทางบก</p>
+          <h1 class="text-xl font-bold tracking-tight text-highlighted">
+            ระบบแผนที่สถานตรวจสภาพรถ
+          </h1>
+          <p class="mt-0.5 text-sm font-medium text-muted">กรมการขนส่งทางบก</p>
+        </div>
+        <!-- แถบสี DLT — เหลือง แดง ม่วง -->
+        <div class="flex h-1 w-24 overflow-hidden rounded-full">
+          <span class="flex-1 bg-dlt-yellow" />
+          <span class="flex-1 bg-dltred-500" />
+          <span class="flex-1 bg-primary" />
         </div>
       </div>
 
@@ -83,8 +100,8 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
         description="ใช้บัญชีเดียวกับระบบ MDM ของกรมการขนส่งทางบก"
         icon="i-lucide-lock-keyhole"
         :loading="busy"
-        :submit="{ label: 'เข้าสู่ระบบ', block: true }"
-        :ui="{ title: 'text-xl' }"
+        :submit="{ label: 'เข้าสู่ระบบ', block: true, size: 'lg' }"
+        :ui="{ title: 'text-xl font-bold' }"
         @submit="onSubmit"
       >
         <template #validation>
@@ -94,16 +111,82 @@ async function onSubmit(event: FormSubmitEvent<LoginInput>) {
             variant="subtle"
             icon="i-lucide-circle-x"
             :title="generalError"
+            class="login-error"
           />
         </template>
       </UAuthForm>
     </UPageCard>
 
-    <p class="flex items-center gap-1.5 text-sm text-white/90">
-      <UIcon name="i-lucide-map" class="size-4" />
-      <NuxtLink to="/map" class="underline underline-offset-4 decoration-white/40 hover:decoration-white">
+    <!-- ลิงก์ดูแผนที่ — ปรับให้เด่นขึ้น -->
+    <p class="login-map-link flex items-center gap-2 text-sm font-medium text-white/90">
+      <span class="flex size-8 items-center justify-center rounded-full bg-white/10 backdrop-blur">
+        <UIcon name="i-lucide-map" class="size-4" />
+      </span>
+      <NuxtLink
+        to="/map"
+        class="underline underline-offset-4 decoration-white/40 transition-colors hover:decoration-white hover:text-white"
+      >
         ดูแผนที่สถานตรวจสภาพรถโดยไม่ต้องเข้าสู่ระบบ
       </NuxtLink>
     </p>
   </div>
 </template>
+
+<style scoped>
+/* ─── Entrance animations ─── */
+.login-card {
+  animation: card-enter 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.login-header {
+  animation: fade-up 0.7s ease-out 0.3s both;
+}
+
+.login-map-link {
+  animation: fade-up 0.6s ease-out 0.8s both;
+}
+
+.login-error {
+  animation: shake 0.4s ease-out;
+}
+
+@keyframes card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(32px) scale(0.97);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-card,
+  .login-header,
+  .login-map-link {
+    animation-duration: 0.01ms !important;
+  }
+}
+</style>
