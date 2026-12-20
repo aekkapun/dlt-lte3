@@ -8,7 +8,7 @@ import { mapGatewayProfile } from '../../server/services/auth.service'
 
 /**
  * DLT Auth MDM Gateway — แปลผลตอบกลับ (ไม่แตะเครือข่าย)
- * รูปแบบอ้างอิงเอกสาร https://it-asset.dlt.go.th/auth-mdm/admin/docs และการตรวจกับ Gateway จริง
+ * รูปแบบอ้างอิงเอกสาร https://tss.dlt.go.th/auth-mdm/admin/docs และการตรวจกับ Gateway จริง
  */
 
 const gatewayUser = {
@@ -89,6 +89,7 @@ describe('parseGatewayLogin', () => {
 
 describe('validateGatewayUrl — รหัสผ่านถูกส่งไปที่ URL นี้', () => {
   it('ยอมรับ Gateway ของกรม', () => {
+    expect(validateGatewayUrl('https://tss.dlt.go.th/auth-mdm', true)).toBeNull()
     expect(validateGatewayUrl('https://it-asset.dlt.go.th/auth-mdm', true)).toBeNull()
   })
 

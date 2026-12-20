@@ -158,7 +158,7 @@ nano .env
 | `NUXT_DB_DATABASE` | `vehicle_inspection_map` |
 | `NUXT_STORAGE_ROOT` | `/var/lib/qtb-map/storage` |
 | `NUXT_AUTH_SECRET` | สุ่มใหม่ ดูคำสั่งด้านล่าง |
-| `NUXT_AUTH_GATEWAY_URL` | `https://it-asset.dlt.go.th/auth-mdm` |
+| `NUXT_AUTH_GATEWAY_URL` | `https://tss.dlt.go.th/auth-mdm` |
 | `NUXT_AUTH_APP_ID`, `NUXT_AUTH_APP_SECRET` | ค่าจาก Auth MDM Gateway |
 | `NUXT_MFA_ENABLED` | `true` |
 | `NUXT_MFA_REQUIRED_MIN_ROLE` | `99` บังคับ MFA กับผู้ดูแลระบบ |

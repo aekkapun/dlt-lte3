@@ -81,7 +81,7 @@ export default defineNuxtConfig({
     authSecret: '',
     authCookieName: 'dlt_il_session',
     // ลงทะเบียน app ที่หน้า Admin ของ Gateway เพื่อรับ app_id / app_secret (ห้ามอยู่ใน public)
-    authGatewayUrl: 'https://it-asset.dlt.go.th/auth-mdm',
+    authGatewayUrl: 'https://tss.dlt.go.th/auth-mdm',
     authAppId: '',
     authAppSecret: '',
     // MFA (TOTP) — 'false' เพื่อปิดทั้งระบบ · requiredMinRole: 99 = บังคับผู้ดูแลระบบ, 50 = หัวหน้างานขึ้นไป, 0 = ไม่บังคับ

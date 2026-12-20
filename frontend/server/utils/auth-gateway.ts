@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 /**
  * DLT Auth MDM Gateway — ยืนยันตัวตนเจ้าหน้าที่ด้วยบัญชี MDM
- * https://it-asset.dlt.go.th/auth-mdm/admin/docs
+ * https://tss.dlt.go.th/auth-mdm/admin/docs
  *
  * ทุกคำขอเรียกจากฝั่ง server เท่านั้น — `X-App-Secret` และ token ของ Gateway ไม่เคยไปถึงเบราว์เซอร์
  *
