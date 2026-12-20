@@ -64,18 +64,6 @@
         <circle cy="-38" r="7" class="pin__dot pin__dot--yellow" />
       </g>
 
-      <!-- บล็อกสี่เหลี่ยมหลากสีแบบ pixel ของกรม — มี animation fade -->
-      <g class="blocks">
-        <rect x="1236" y="96" width="22" height="22" fill="#ffde17" class="block block--1" />
-        <rect x="1262" y="96" width="22" height="22" fill="#ffffff" opacity="0.35" class="block block--2" />
-        <rect x="1262" y="122" width="22" height="22" fill="#ed1c24" class="block block--3" />
-        <rect x="1288" y="122" width="22" height="22" fill="#ffffff" opacity="0.2" class="block block--4" />
-        <rect x="1236" y="122" width="22" height="22" fill="#6d28d9" opacity="0.5" class="block block--5" />
-        <rect x="120" y="700" width="18" height="18" fill="#ffffff" opacity="0.3" class="block block--6" />
-        <rect x="142" y="700" width="18" height="18" fill="#ffde17" class="block block--7" />
-        <rect x="142" y="722" width="18" height="18" fill="#ed1c24" opacity="0.9" class="block block--8" />
-        <rect x="120" y="722" width="18" height="18" fill="#6d28d9" opacity="0.4" class="block block--9" />
-      </g>
     </svg>
 
     <!-- แถบโค้งด้านล่าง ม่วง แดง เหลือง — มี parallax เบา ๆ -->
@@ -327,26 +315,6 @@
   fill: #ffde17;
 }
 
-/* ─── Blocks (pixel) ─── */
-.block {
-  animation: block-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
-}
-
-.block--1 { animation-delay: 1.2s; }
-.block--2 { animation-delay: 1.35s; }
-.block--3 { animation-delay: 1.5s; }
-.block--4 { animation-delay: 1.65s; }
-.block--5 { animation-delay: 1.8s; }
-.block--6 { animation-delay: 1.4s; }
-.block--7 { animation-delay: 1.55s; }
-.block--8 { animation-delay: 1.7s; }
-.block--9 { animation-delay: 1.85s; }
-
-@keyframes block-pop {
-  from { transform: scale(0); opacity: 0; }
-  to { transform: scale(1); }
-}
-
 /* ─── Curve (แถบด้านล่าง) ─── */
 .auth-bg__curve {
   position: absolute;
@@ -366,8 +334,7 @@
 /* ─── Responsive ─── */
 @media (max-width: 640px) {
   .pin--sm,
-  .pin--md,
-  .blocks {
+  .pin--md {
     display: none;
   }
 
@@ -399,7 +366,6 @@
   }
 
   .pin,
-  .block,
   .auth-bg__curve,
   .auth-bg__grid {
     animation-duration: 0.01ms !important;
