@@ -109,7 +109,7 @@ function gatewayConfig() {
 
 /**
  * Gateway ต้องเป็น https และโดเมน dlt.go.th — รหัสผ่านถูกส่งผ่าน URL นี้
- * ยกเว้น http://localhost ระหว่างพัฒนา (ใช้กับ Gateway จำลองในการทดสอบ)
+ * ยกเว้น localhost/127.0.0.1 ที่รหัสผ่านไม่ออกนอกเครื่อง (ใช้ได้ทั้ง dev และ production)
  */
 export function validateGatewayUrl(value: string, production: boolean): string | null {
   let url: URL
@@ -122,7 +122,7 @@ export function validateGatewayUrl(value: string, production: boolean): string |
   const host = url.hostname.toLowerCase()
   const isLocal = host === 'localhost' || host === '127.0.0.1'
 
-  if (!production && isLocal) return null
+  if (isLocal) return null
 
   if (url.protocol !== 'https:') return 'NUXT_AUTH_GATEWAY_URL ต้องเป็น https'
   if (host !== 'dlt.go.th' && !host.endsWith('.dlt.go.th')) {

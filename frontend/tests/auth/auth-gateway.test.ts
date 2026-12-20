@@ -102,9 +102,10 @@ describe('validateGatewayUrl — รหัสผ่านถูกส่งไ�
     expect(validateGatewayUrl(url, true)).not.toBeNull()
   })
 
-  it('localhost ใช้ได้เฉพาะตอนพัฒนา (Gateway จำลอง)', () => {
+  it('localhost/127.0.0.1 ใช้ได้ทั้ง dev และ production (Gateway อยู่เครื่องเดียวกัน)', () => {
     expect(validateGatewayUrl('http://localhost:3999', false)).toBeNull()
-    expect(validateGatewayUrl('http://localhost:3999', true)).not.toBeNull()
+    expect(validateGatewayUrl('http://localhost:3999', true)).toBeNull()
+    expect(validateGatewayUrl('http://127.0.0.1:3900/auth-mdm', true)).toBeNull()
   })
 })
 
