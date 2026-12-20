@@ -17,35 +17,43 @@ import { Agent, fetch as undiciFetch, type RequestInit, type Response } from 'un
  * (global fetch + Agent จากแพ็กเกจอื่น → `UND_ERR_INVALID_ARG`)
  */
 
-const INTERMEDIATE_CERT = 'certs/globalsign-rsa-ov-ssl-ca-2018.pem'
+const INTERMEDIATE_CERTS = [
+  'certs/globalsign-gcc-r46-ov-tls-ca-2025.pem',
+  'certs/globalsign-rsa-ov-ssl-ca-2018.pem',
+]
 
 let agentPromise: Promise<Agent> | null = null
 
 function getAgent(): Promise<Agent> {
   agentPromise ??= (async () => {
-    const raw = await useStorage('assets:server')
-      .getItemRaw(INTERMEDIATE_CERT)
-      .catch(() => null)
-
-    const pem = Buffer.isBuffer(raw)
-      ? raw.toString('utf8')
-      : raw instanceof Uint8Array
-        ? Buffer.from(raw).toString('utf8')
-        : typeof raw === 'string'
-          ? raw
-          : null
-
+    const storage = useStorage('assets:server')
     const ca = [...tls.rootCertificates]
+    let loaded = 0
 
-    if (pem?.includes('BEGIN CERTIFICATE')) {
-      ca.push(pem)
-    } else {
+    for (const cert of INTERMEDIATE_CERTS) {
+      const raw = await storage.getItemRaw(cert).catch(() => null)
+
+      const pem = Buffer.isBuffer(raw)
+        ? raw.toString('utf8')
+        : raw instanceof Uint8Array
+          ? Buffer.from(raw).toString('utf8')
+          : typeof raw === 'string'
+            ? raw
+            : null
+
+      if (pem?.includes('BEGIN CERTIFICATE')) {
+        ca.push(pem)
+        loaded++
+      }
+    }
+
+    if (loaded === 0) {
       console.warn(
         JSON.stringify({
           level: 'warn',
           ts: new Date().toISOString(),
           event: 'dlt_fetch_intermediate_missing',
-          message: `ไม่พบ ${INTERMEDIATE_CERT} — การเชื่อมต่อ *.dlt.go.th อาจล้มเหลว`,
+          message: `ไม่พบ intermediate certificate — การเชื่อมต่อ *.dlt.go.th อาจล้มเหลว`,
         }),
       )
     }
